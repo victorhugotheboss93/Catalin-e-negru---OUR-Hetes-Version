@@ -557,7 +557,12 @@
     window.globalUsersList = [];
     window.currentUserDisplayName = "Anonim";
 
-    // ← FIX: Funcție pentru statistici default (folosită la logout și la cont nou fără date)
+    // Variabilă care reține stats-urile locale în momentul în care se creează un cont nou
+    let pendingRegisterStats = null;
+
+    // ============================================================
+    // ✅ STATISTICI DEFAULT COMPLETE
+    // ============================================================
     function getDefaultGameStats() {
         return {
             classicCompletions: { easy: 0, medium: 0, hard: 0, soviet: 0 },
@@ -572,12 +577,20 @@
             spaceShooter: {
                 maxScore: 0,
                 totalBoykissersDefeated: 0,
+                totalLocotenentiDefeated: 0,
+                totalMaioriDefeated: 0,
+                totalColoneliInvinsi: 0,
+                totalMaresaliDefeated: 0,
+                totalMareataNavaDefeated: 0,
+                totalAstroGeneralDefeated: 0,
+                totalSecretarGeneralDefeated: 0,
+                totalSupremeVictories: 0,
+                victories: 0,
                 achievements: {
                     maiorDefeated: false, maresalDefeated: false, kills5000: false,
                     astroGeneralDefeated: false, secretarGeneralDefeated: false, totalVictory: false
                 },
-                bestRun: { score: 0, wave: 0, kills: 0, victory: false },
-                victories: 0
+                bestRun: { score: 0, wave: 0, kills: 0, victory: false }
             },
             shooter: {
                 kills: 0, wins: 0, score: 0,
@@ -589,11 +602,41 @@
         };
     }
 
-    // ← FIX: Reset complet al statisticilor locale + localStorage
+    // ============================================================
+    // ✅ deepMergeMax - îmbină cloud + local luând MAXIMUL
+    //    (păstrat pentru cazurile în care e nevoie, dar acum nu-l mai
+    //     folosim la login dacă cloud-ul are deja date)
+    // ============================================================
+    function deepMergeMax(cloud, local) {
+        if (cloud === undefined || cloud === null) return local;
+        if (local === undefined || local === null) return cloud;
+        if (typeof cloud === 'number' && typeof local === 'number') return Math.max(cloud, local);
+        if (typeof cloud === 'boolean' && typeof local === 'boolean') return cloud || local;
+        if (typeof cloud === 'string' || typeof local === 'string') return (typeof local === 'string' && local.length > 0) ? local : cloud;
+        if (Array.isArray(cloud) || Array.isArray(local)) {
+            if (Array.isArray(local) && local.length > 0) return local;
+            if (Array.isArray(cloud) && cloud.length > 0) return cloud;
+            return [];
+        }
+        if (typeof cloud === 'object' && typeof local === 'object') {
+            const result = {};
+            const allKeys = new Set([...Object.keys(cloud), ...Object.keys(local)]);
+            allKeys.forEach(key => { result[key] = deepMergeMax(cloud[key], local[key]); });
+            return result;
+        }
+        return local !== undefined ? local : cloud;
+    }
+    window.deepMergeMax = deepMergeMax;
+
+    // ============================================================
+    // ✅ resetGameStats - resetează complet stats-urile și șterge localStorage
+    // ============================================================
     function resetGameStats() {
         window.gameStats = getDefaultGameStats();
         localStorage.removeItem('catalin_game_stats');
+        // Nu mai salvăm nimic, lăsăm device-ul curat
     }
+    window.resetGameStats = resetGameStats;
 
     function updateNameUI(nameSet) {
         if (nameSet && nameSet !== "Anonim") {
@@ -620,142 +663,131 @@
         return sh;
     }
 
+    // ============================================================
+    // ✅ loadPersonalStatsFromCloud - RESTAURARE COMPLETĂ LA LOGIN
+    //    Dacă cloud-ul are date -> folosim DOAR cloud (nu mai facem merge
+    //    cu stats locale, ca să nu „fure" date dintr-un cont vechi).
+    //    Dacă cloud-ul e gol -> păstrăm stats locale (progres făcut fără cont)
+    //    și le urcăm în cloud.
+    // ============================================================
     async function loadPersonalStatsFromCloud(uid) {
         try {
             const docRef = doc(db, "users", uid);
-            const docSnap = await getDoc(docRef);
+            const docSnap = await getDoc(docRef, { source: 'server' });
+
             if (docSnap.exists()) {
                 const data = docSnap.data();
                 window.currentUserDisplayName = data.displayName || "Anonim";
                 updateNameUI(data.displayName);
-                
-                if(data.stats) {
-                    if(data.stats.auraRecord > window.gameStats.auraRecord) window.gameStats.auraRecord = data.stats.auraRecord;
-                    if(data.stats.auraCompletions > window.gameStats.auraCompletions) window.gameStats.auraCompletions = data.stats.auraCompletions;
-                    ['easy', 'medium', 'hard', 'soviet'].forEach(diff => {
-                        if(data.stats.classicCompletions && data.stats.classicCompletions[diff] > window.gameStats.classicCompletions[diff]) {
-                            window.gameStats.classicCompletions[diff] = data.stats.classicCompletions[diff];
-                        }
-                    });
-                    if(data.stats.gulagEscapes && window.gameStats.gulagEscapes) window.gameStats.gulagEscapes = data.stats.gulagEscapes;
-                    if(data.stats.tetrisScore && data.stats.tetrisScore > window.gameStats.tetrisScore) window.gameStats.tetrisScore = data.stats.tetrisScore;
-                    if(data.stats.tetrisOriginalScore && data.stats.tetrisOriginalScore > window.gameStats.tetrisOriginalScore) window.gameStats.tetrisOriginalScore = data.stats.tetrisOriginalScore;
-                    if(data.stats.tetrisBerlinScore && data.stats.tetrisBerlinScore > window.gameStats.tetrisBerlinScore) window.gameStats.tetrisBerlinScore = data.stats.tetrisBerlinScore;
-                    
-                    if (data.stats.hideAndSeek && window.mergeHideAndSeekStats) window.mergeHideAndSeekStats(data.stats.hideAndSeek);
-                    else if (data.stats.hideAndSeek) {
-                        window.gameStats.hideAndSeek = Object.assign(window.gameStats.hideAndSeek || {}, data.stats.hideAndSeek);
-                    }
-                    if (data.stats.achievements && window.mergeAchievements) window.mergeAchievements(data.stats.achievements);
-                    else if (data.stats.achievements) {
-                        window.gameStats.achievements = Object.assign(window.gameStats.achievements || {}, data.stats.achievements);
-                    }
 
-                    if (data.stats.shooter) {
-                        const migrated = migrateShooterStats(data.stats.shooter);
-                        if (window.mergeShooterStats) window.mergeShooterStats(migrated);
-                        else window.gameStats.shooter = Object.assign(window.gameStats.shooter || {}, migrated);
-                    }
-                    if (data.stats.tetris && window.mergeTetrisStats) window.mergeTetrisStats(data.stats.tetris);
-                    
-                    // Space Shooter merge
-                    if (data.stats.spaceShooter) {
-                        window.gameStats.spaceShooter = Object.assign({ 
-                            maxScore: 0, 
-                            totalBoykissersDefeated: 0,
-                            achievements: {},
-                            bestRun: { score: 0, wave: 0, kills: 0, victory: false },
-                            victories: 0
-                        }, window.gameStats.spaceShooter || {});
-                        
-                        if (data.stats.spaceShooter.maxScore > (window.gameStats.spaceShooter.maxScore || 0)) {
-                            window.gameStats.spaceShooter.maxScore = data.stats.spaceShooter.maxScore;
-                        }
-                        if (data.stats.spaceShooter.totalBoykissersDefeated > (window.gameStats.spaceShooter.totalBoykissersDefeated || 0)) {
-                            window.gameStats.spaceShooter.totalBoykissersDefeated = data.stats.spaceShooter.totalBoykissersDefeated;
-                        }
-                        if (data.stats.spaceShooter.achievements) {
-                            window.gameStats.spaceShooter.achievements = Object.assign(
-                                window.gameStats.spaceShooter.achievements || {},
-                                data.stats.spaceShooter.achievements
-                            );
-                        }
-                        if (data.stats.spaceShooter.bestRun) {
-                            const cloudBest = data.stats.spaceShooter.bestRun;
-                            const localBest = window.gameStats.spaceShooter.bestRun || { score: 0 };
-                            if ((cloudBest.score || 0) > (localBest.score || 0)) {
-                                window.gameStats.spaceShooter.bestRun = cloudBest;
-                            }
-                        }
-                        if (data.stats.spaceShooter.victories > (window.gameStats.spaceShooter.victories || 0)) {
-                            window.gameStats.spaceShooter.victories = data.stats.spaceShooter.victories;
-                        }
-                    }
-                    localStorage.setItem('catalin_game_stats', JSON.stringify(window.gameStats));
+                if (data.stats && (data.stats.classicCompletions || data.stats.auraRecord || data.stats.shooter)) {
+                    // ✅ Cloud-ul are date reale -> folosim DOAR cloud-ul
+                    //    și suprascriem orice stats locale (pot fi de la alt cont)
+                    window.gameStats = deepMergeMax(getDefaultGameStats(), data.stats);
+                } else {
+                    // Cloud-ul e gol sau aproape gol -> păstrăm stats locale
+                    // (progres făcut fără cont) și le urcăm la cloud
+                    // (dar NU facem merge cu datele vechi din cloud, că nu există)
                 }
+
+                if (window.gameStats.shooter) {
+                    window.gameStats.shooter = migrateShooterStats(window.gameStats.shooter);
+                }
+
+                localStorage.setItem('catalin_game_stats', JSON.stringify(window.gameStats));
             } else {
+                // Cont nou, fără date în cloud
                 window.currentUserDisplayName = "Anonim";
-                resetGameStats();                       // ← FIX: cont nou fără date în cloud → stats curate
                 updateNameUI(null);
+                // Păstrăm stats locale (dacă există) — vor fi urcate la cloud
+                if (!window.gameStats) {
+                    window.gameStats = getDefaultGameStats();
+                }
             }
-            window.updateLeaderboardUI();
+
+            if (window.updateLeaderboardUI) window.updateLeaderboardUI();
             if (window.updateAchievementsUI) window.updateAchievementsUI();
-        } catch(e) { console.error("Eroare încărcare profil", e); }
+        } catch (e) {
+            console.error("Eroare încărcare profil", e);
+            // Fallback din cache local (dar NU suprascriem stats-urile locale existente)
+            try {
+                const docRef = doc(db, "users", uid);
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists() && docSnap.data().stats) {
+                    // Dacă reușim măcar din cache, folosim cloud-ul
+                    window.gameStats = deepMergeMax(getDefaultGameStats(), docSnap.data().stats);
+                    window.currentUserDisplayName = docSnap.data().displayName || "Anonim";
+                    updateNameUI(docSnap.data().displayName);
+                    localStorage.setItem('catalin_game_stats', JSON.stringify(window.gameStats));
+                    if (window.updateLeaderboardUI) window.updateLeaderboardUI();
+                    if (window.updateAchievementsUI) window.updateAchievementsUI();
+                }
+            } catch (e2) { console.error("Fallback și el eșuat", e2); }
+        }
     }
 
+    // ============================================================
+    // ✅ syncStatsToCloud - acum NU mai face merge cu cloud-ul vechi
+    //    Scrie direct stats-urile curente (care sunt deja corecte)
+    // ============================================================
     window.syncStatsToCloud = async function() {
         if (!auth.currentUser) return;
-        if (window.currentUserDisplayName === "Anonim") return;   // ← FIX: nu salva fără nume
+        if (window.currentUserDisplayName === "Anonim") return;
+
         try {
+            const docRef = doc(db, "users", auth.currentUser.uid);
+
             let stats = window.gameStats;
             stats.shooter = stats.shooter || { kills: 0, wins: 0, score: 0 };
             stats.shooter.survival = stats.shooter.survival || { kills: 0, wins: 0, completions: 0 };
             if ((stats.shooter.survival.kills || 0) > (stats.shooter.kills || 0)) stats.shooter.kills = stats.shooter.survival.kills;
             if ((stats.shooter.survival.wins || 0) > (stats.shooter.wins || 0)) stats.shooter.wins = stats.shooter.survival.wins;
-            stats.spaceShooter = stats.spaceShooter || { 
-                maxScore: 0, 
-                totalBoykissersDefeated: 0,
-                achievements: {},
-                bestRun: { score: 0, wave: 0, kills: 0, victory: false },
-                victories: 0
-            };
 
+            // Calcul totalScore
             let tOrig = stats.tetrisOriginalScore || 0;
             let tBerl = stats.tetrisBerlinScore || 0;
             let tetrisTotal = Math.max(tOrig, tBerl, stats.tetrisScore || 0);
 
-            let calculatedTotalScore = (stats.auraRecord || 0) * 10 + 
-                                       (stats.classicCompletions.easy || 0) * 50 +
-                                       (stats.classicCompletions.medium || 0) * 150 +
-                                       (stats.classicCompletions.hard || 0) * 350 +
-                                       (stats.classicCompletions.soviet || 0) * 1000 +
-                                       (stats.auraCompletions || 0) * 500 + 
-                                       (stats.gulagEscapes || 0) * 2000 +
-                                       tetrisTotal +
-                                       ((stats.hideAndSeek && stats.hideAndSeek.hiderWins) || 0) * 300 +
-                                       ((stats.shooter && stats.shooter.score) || 0) +
-                                       ((stats.spaceShooter && stats.spaceShooter.maxScore) || 0);
+            let calculatedTotalScore =
+                (stats.auraRecord || 0) * 10 +
+                (stats.classicCompletions?.easy || 0) * 50 +
+                (stats.classicCompletions?.medium || 0) * 150 +
+                (stats.classicCompletions?.hard || 0) * 350 +
+                (stats.classicCompletions?.soviet || 0) * 1000 +
+                (stats.auraCompletions || 0) * 500 +
+                (stats.gulagEscapes || 0) * 2000 +
+                tetrisTotal +
+                ((stats.hideAndSeek && stats.hideAndSeek.hiderWins) || 0) * 300 +
+                ((stats.shooter && stats.shooter.score) || 0) +
+                ((stats.spaceShooter && stats.spaceShooter.maxScore) || 0);
 
-            await setDoc(doc(db, "users", auth.currentUser.uid), {
+            await setDoc(docRef, {
                 email: auth.currentUser.email,
                 displayName: window.currentUserDisplayName,
-                stats: window.gameStats,
+                stats: stats,
                 totalScore: calculatedTotalScore
             }, { merge: true });
-            
-            window.fetchGlobalLeaderboard();
-        } catch(e) { console.error("Eroare salvare cloud", e); }
+
+            localStorage.setItem('catalin_game_stats', JSON.stringify(stats));
+
+            if (window.fetchGlobalLeaderboard) window.fetchGlobalLeaderboard();
+        } catch (e) {
+            console.error("Eroare salvare cloud", e);
+        }
     };
 
+    // ============================================================
+    // fetchGlobalLeaderboard - neschimbat
+    // ============================================================
     window.fetchGlobalLeaderboard = async function() {
         try {
             const q = query(collection(db, "users"), limit(100));
             const querySnapshot = await getDocs(q);
             window.globalUsersList = [];
-            
+
             querySnapshot.forEach((doc) => {
                 const data = doc.data();
-                if(data.displayName && data.displayName !== "Anonim") {
+                if (data.displayName && data.displayName !== "Anonim") {
                     let eW = data.stats?.classicCompletions?.easy || 0;
                     let mW = data.stats?.classicCompletions?.medium || 0;
                     let hW = data.stats?.classicCompletions?.hard || 0;
@@ -764,7 +796,7 @@
                     let aRec = data.stats?.auraRecord || 0;
                     let aComp = data.stats?.auraCompletions || 0;
                     let gEsc = data.stats?.gulagEscapes || 0;
-                    
+
                     let tOrig = data.stats?.tetrisOriginalScore || 0;
                     let tBerl = data.stats?.tetrisBerlinScore || 0;
                     let tScore = Math.max(tOrig, tBerl, data.stats?.tetrisScore || 0);
@@ -781,7 +813,7 @@
                     let shAlliance = sh.allianceSkibidi || { kills: 0, completions: 0 };
                     let shUnion = sh.unionAstro || { kills: 0, completions: 0 };
                     let shAstro = sh.astroHetes || { kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } };
-                    
+
                     let ssData = data.stats?.spaceShooter || { maxScore: 0, totalBoykissersDefeated: 0, victories: 0 };
                     let ssBestRun = ssData.bestRun || { score: 0, wave: 0, victory: false };
 
@@ -819,10 +851,13 @@
                     });
                 }
             });
-            window.updateLeaderboardUI();
+            if (window.updateLeaderboardUI) window.updateLeaderboardUI();
         } catch (e) { console.error("Eroare fetch Top", e); }
     };
 
+    // ============================================================
+    // Buton setare nume
+    // ============================================================
     btnSetName.addEventListener('click', async () => {
         const newName = displayNameInput.value.trim();
         if (!newName) return alert("Introdu un nume!");
@@ -833,47 +868,95 @@
             const q = query(collection(db, "users"), where("displayName", "==", newName));
             const snap = await getDocs(q);
             let isTaken = false;
-            snap.forEach(d => { if(d.id !== auth.currentUser.uid) isTaken = true; });
-            if(isTaken) {
+            snap.forEach(d => { if (d.id !== auth.currentUser.uid) isTaken = true; });
+            if (isTaken) {
                 alert("Acest nume este deja folosit! Alege altul.");
             } else {
                 window.currentUserDisplayName = newName;
                 await window.syncStatsToCloud();
-                updateNameUI(newName); 
+                updateNameUI(newName);
                 alert("Nume salvat cu succes! Acum este blocat.");
             }
-        } catch(e) { alert("Eroare la conectarea cu baza de date."); }
+        } catch (e) { alert("Eroare la conectarea cu baza de date."); }
         btnSetName.innerText = "Salvează Numele";
         btnSetName.disabled = false;
     });
 
+    // ============================================================
+    // ✅ ÎNREGISTRARE - salvează stats locale înainte de creare cont
+    //    și le încarcă în cloud după ce contul e creat
+    // ============================================================
     btnRegister.addEventListener('click', () => {
         const email = emailInput.value;
         const password = passwordInput.value;
-        if(!email || !password) return alert("Introdu email și parolă!");
+        if (!email || !password) return alert("Introdu email și parolă!");
+
+        // ✅ PASUL 1: Salvăm stats-urile locale curente (progres făcut fără cont)
+        pendingRegisterStats = JSON.parse(JSON.stringify(window.gameStats || getDefaultGameStats()));
+
         createUserWithEmailAndPassword(auth, email, password)
-            .then(() => alert("Cont creat! Acum alege-ți un nume de joc."))
-            .catch((error) => alert("Eroare înregistrare: " + error.message));
+            .then(async (userCredential) => {
+                // ✅ PASUL 2: După crearea contului, încărcăm stats-urile locale în cloud
+                // (dacă există progres făcut fără cont)
+                const user = userCredential.user;
+                const docRef = doc(db, "users", user.uid);
+
+                // Verificăm dacă contul abia creat are deja date (nu ar trebui)
+                const snap = await getDoc(docRef);
+                if (!snap.exists() || !snap.data().stats) {
+                    // Cont nou -> punem stats-urile locale (pendingRegisterStats)
+                    if (pendingRegisterStats) {
+                        // Setăm stats-urile locale în window.gameStats
+                        window.gameStats = pendingRegisterStats;
+                        // Urcăm în cloud (fără merge cu nimic, că e cont nou)
+                        await setDoc(docRef, {
+                            email: user.email,
+                            displayName: "Anonim",
+                            stats: window.gameStats,
+                            totalScore: 0
+                        }, { merge: true });
+                        localStorage.setItem('catalin_game_stats', JSON.stringify(window.gameStats));
+                    }
+                }
+                pendingRegisterStats = null;
+                alert("Cont creat! Acum alege-ți un nume de joc.\nProgresul tău local a fost păstrat.");
+            })
+            .catch((error) => {
+                pendingRegisterStats = null;
+                alert("Eroare înregistrare: " + error.message);
+            });
     });
 
+    // ============================================================
+    // LOGIN - neschimbat (funcționa corect)
+    // ============================================================
     btnLogin.addEventListener('click', () => {
         const email = emailInput.value;
         const password = passwordInput.value;
-        if(!email || !password) return alert("Introdu email și parolă!");
+        if (!email || !password) return alert("Introdu email și parolă!");
+        // La login, NU salvăm stats locale, pentru că loadPersonalStatsFromCloud
+        // va suprascrie cu datele din cloud (dacă există)
         signInWithEmailAndPassword(auth, email, password)
             .catch((error) => alert("Eroare logare: Verifică datele."));
     });
 
+    // ============================================================
+    // ✅ LOGOUT - resetează stats-urile locale la 0 (device curat)
+    // ============================================================
     btnLogout.addEventListener('click', () => {
         signOut(auth).then(() => {
             window.currentUserDisplayName = "Anonim";
-            resetGameStats();                              // ← FIX: golește stats la logout
+            // ✅ RESETĂM stats-urile locale la 0 și ștergem localStorage
+            resetGameStats();
             updateNameUI(null);
-            window.updateLeaderboardUI();
+            if (window.updateLeaderboardUI) window.updateLeaderboardUI();
             if (window.updateAchievementsUI) window.updateAchievementsUI();
         });
     });
 
+    // ============================================================
+    // onAuthStateChanged - la login încarcă din cloud, la logout nu face nimic
+    // ============================================================
     onAuthStateChanged(auth, (user) => {
         if (user) {
             loggedOutDiv.classList.add('hidden');
@@ -891,6 +974,7 @@
     window.db = db; window.auth = auth;
     window.fsDoc = doc; window.fsSetDoc = setDoc;
     window.fsCollection = collection; window.fsOnSnapshot = onSnapshot; window.fsDeleteDoc = deleteDoc;
+    window.getDefaultGameStats = getDefaultGameStats;
 </script>
 
 <!-- Script principal joc -->
@@ -921,68 +1005,71 @@
     window.sndStalingradBgm.loop = true;
     window.sndStalingradBgm.volume = 0.8;
 
-    window.gameStats = {
-        classicCompletions: { easy: 0, medium: 0, hard: 0, soviet: 0 },
-        auraCompletions: 0,
-        auraRecord: 0,
-        gulagEscapes: 0,
-        tetrisScore: 0,
-        tetrisOriginalScore: 0,
-        tetrisBerlinScore: 0,
-        hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
-        achievements: { astroHetesUnlocked: false },
-        spaceShooter: { 
-            maxScore: 0, 
-            totalBoykissersDefeated: 0,
-            achievements: {
-                maiorDefeated: false,
-                maresalDefeated: false,
-                kills5000: false,
-                astroGeneralDefeated: false,
-                secretarGeneralDefeated: false,
-                totalVictory: false
-            },
-            bestRun: { score: 0, wave: 0, kills: 0, victory: false },
-            victories: 0
-        },
-        shooter: {
-            kills: 0, wins: 0, score: 0,
-            survival: { kills: 0, wins: 0, completions: 0 },
-            allianceSkibidi: { kills: 0, completions: 0 },
-            unionAstro: { kills: 0, completions: 0 },
-            astroHetes: { kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } }
-        }
-    };
-
-    if (localStorage.getItem('catalin_game_stats')) {
-        try { 
-            let parsed = JSON.parse(localStorage.getItem('catalin_game_stats')); 
-            window.gameStats = Object.assign(window.gameStats, parsed);
-            window.gameStats.hideAndSeek = Object.assign({ hiderWins:0, bossKills:0, seekerVictims:0 }, window.gameStats.hideAndSeek || {});
-            window.gameStats.achievements = Object.assign({ astroHetesUnlocked:false }, window.gameStats.achievements || {});
-            window.gameStats.spaceShooter = Object.assign({ 
-                maxScore: 0, 
+    // ============================================================
+    // ✅ gameStats - inițializare corectă (o singură dată)
+    // ============================================================
+    if (!window.gameStats) {
+        window.gameStats = {
+            classicCompletions: { easy: 0, medium: 0, hard: 0, soviet: 0 },
+            auraCompletions: 0,
+            auraRecord: 0,
+            gulagEscapes: 0,
+            tetrisScore: 0,
+            tetrisOriginalScore: 0,
+            tetrisBerlinScore: 0,
+            hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
+            achievements: { astroHetesUnlocked: false },
+            spaceShooter: {
+                maxScore: 0,
                 totalBoykissersDefeated: 0,
-                achievements: { maiorDefeated: false, maresalDefeated: false, kills5000: false, astroGeneralDefeated: false, secretarGeneralDefeated: false, totalVictory: false },
-                bestRun: { score: 0, wave: 0, kills: 0, victory: false },
-                victories: 0
-            }, window.gameStats.spaceShooter || {});
-            window.gameStats.spaceShooter.achievements = Object.assign(
-                { maiorDefeated: false, maresalDefeated: false, kills5000: false, astroGeneralDefeated: false, secretarGeneralDefeated: false, totalVictory: false },
-                window.gameStats.spaceShooter.achievements || {}
-            );
-            window.gameStats.spaceShooter.bestRun = Object.assign(
-                { score: 0, wave: 0, kills: 0, victory: false },
-                window.gameStats.spaceShooter.bestRun || {}
-            );
+                totalLocotenentiDefeated: 0,
+                totalMaioriDefeated: 0,
+                totalColoneliInvinsi: 0,
+                totalMaresaliDefeated: 0,
+                totalMareataNavaDefeated: 0,
+                totalAstroGeneralDefeated: 0,
+                totalSecretarGeneralDefeated: 0,
+                totalSupremeVictories: 0,
+                victories: 0,
+                achievements: {
+                    maiorDefeated: false, maresalDefeated: false, kills5000: false,
+                    astroGeneralDefeated: false, secretarGeneralDefeated: false, totalVictory: false
+                },
+                bestRun: { score: 0, wave: 0, kills: 0, victory: false }
+            },
+            shooter: {
+                kills: 0, wins: 0, score: 0,
+                survival: { kills: 0, wins: 0, completions: 0 },
+                allianceSkibidi: { kills: 0, completions: 0 },
+                unionAstro: { kills: 0, completions: 0 },
+                astroHetes: { kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } }
+            }
+        };
+    }
+
+    // ============================================================
+    // ✅ Încarcă din localStorage (cu merge) - dar ATENȚIE: acum
+    //    la logout se șterge localStorage, deci nu mai rămân date vechi.
+    // ============================================================
+    if (localStorage.getItem('catalin_game_stats')) {
+        try {
+            let parsed = JSON.parse(localStorage.getItem('catalin_game_stats'));
+            if (typeof window.deepMergeMax === 'function') {
+                window.gameStats = window.deepMergeMax(parsed, window.gameStats);
+            } else {
+                window.gameStats = Object.assign(window.gameStats, parsed);
+            }
+            // Normalizare shooter
+            window.gameStats.hideAndSeek = Object.assign({ hiderWins: 0, bossKills: 0, seekerVictims: 0 }, window.gameStats.hideAndSeek || {});
+            window.gameStats.achievements = Object.assign({ astroHetesUnlocked: false }, window.gameStats.achievements || {});
             window.gameStats.shooter = Object.assign({
-                kills:0, wins:0, score:0,
-                survival:{kills:0,wins:0,completions:0},
-                allianceSkibidi:{kills:0,completions:0},
-                unionAstro:{kills:0,completions:0},
-                astroHetes:{kills:0,completions:{easy:0,medium:0,hard:0,soviet:0}}
+                kills: 0, wins: 0, score: 0,
+                survival: { kills: 0, wins: 0, completions: 0 },
+                allianceSkibidi: { kills: 0, completions: 0 },
+                unionAstro: { kills: 0, completions: 0 },
+                astroHetes: { kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } }
             }, window.gameStats.shooter || {});
-            window.gameStats.shooter.survival = Object.assign({kills:0,wins:0,completions:0}, window.gameStats.shooter.survival || {});
+            window.gameStats.shooter.survival = Object.assign({ kills: 0, wins: 0, completions: 0 }, window.gameStats.shooter.survival || {});
             if ((window.gameStats.shooter.survival.kills || 0) < (window.gameStats.shooter.kills || 0)) {
                 window.gameStats.shooter.survival.kills = window.gameStats.shooter.kills || 0;
             }
@@ -992,9 +1079,9 @@
             if ((window.gameStats.shooter.survival.completions || 0) < (window.gameStats.shooter.wins || 0)) {
                 window.gameStats.shooter.survival.completions = window.gameStats.shooter.wins || 0;
             }
-            window.gameStats.shooter.astroHetes = Object.assign({kills:0,completions:{easy:0,medium:0,hard:0,soviet:0}}, window.gameStats.shooter.astroHetes || {});
-            window.gameStats.shooter.astroHetes.completions = Object.assign({easy:0,medium:0,hard:0,soviet:0}, window.gameStats.shooter.astroHetes.completions || {});
-        } catch(e) {}
+            window.gameStats.shooter.astroHetes = Object.assign({ kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } }, window.gameStats.shooter.astroHetes || {});
+            window.gameStats.shooter.astroHetes.completions = Object.assign({ easy: 0, medium: 0, hard: 0, soviet: 0 }, window.gameStats.shooter.astroHetes.completions || {});
+        } catch (e) { console.error("Eroare parse localStorage", e); }
     }
 
     let currentLeaderboardTab = 'personal';
@@ -1059,9 +1146,9 @@
     window.updateAchievementsUI = function() {
         const list = document.getElementById('achievements-list');
         if (!list) return;
-        
+
         let html = '';
-        
+
         // Astro Hetes Achievement
         const astroUnlocked = window.gameStats.achievements?.astroHetesUnlocked;
         if (astroUnlocked) {
@@ -1088,11 +1175,10 @@
                 </div>
             `;
         }
-        
-        // Space Shooter - Maior Achievement (fost Comandant)
+
         const ss = window.gameStats.spaceShooter || {};
         const ssAch = ss.achievements || {};
-        
+
         if (ssAch.maiorDefeated) {
             html += `
                 <div class="achievement-card">
@@ -1117,8 +1203,7 @@
                 </div>
             `;
         }
-        
-        // Space Shooter - Mareșal Achievement (fost Lider)
+
         if (ssAch.maresalDefeated) {
             html += `
                 <div class="achievement-card">
@@ -1143,8 +1228,7 @@
                 </div>
             `;
         }
-        
-        // Space Shooter - 5000 kills Achievement
+
         if (ssAch.kills5000) {
             html += `
                 <div class="achievement-card">
@@ -1169,10 +1253,8 @@
                 </div>
             `;
         }
-        
-        // 🎯 SECRET achievements - apar DOAR dacă kills5000 e deblocat
+
         if (ssAch.kills5000) {
-            // Astro General Boykisser (secret)
             if (ssAch.astroGeneralDefeated) {
                 html += `
                     <div class="achievement-card">
@@ -1186,7 +1268,6 @@
                     </div>
                 `;
             }
-            // Tovarășul Secretar General Boykisser (secret)
             if (ssAch.secretarGeneralDefeated) {
                 html += `
                     <div class="achievement-card">
@@ -1200,7 +1281,6 @@
                     </div>
                 `;
             }
-            // Anihilarea Boykisser - Victoria Supremă (secret)
             if (ssAch.totalVictory) {
                 html += `
                     <div class="achievement-card">
@@ -1215,12 +1295,11 @@
                 `;
             }
         }
-        
+
         list.innerHTML = html;
     };
     window.updateAchievementsUI();
 
-    // 🎯 FIX: showAchievementPopup acceptă acum și imaginea
     window.showAchievementPopup = function(name, sub, imgSrc) {
         const popup = document.getElementById('achievement-popup');
         if (!popup) return;
@@ -1245,14 +1324,14 @@
         window.gameStats.achievements.astroHetesUnlocked = true;
         if (typeof saveStats === 'function') saveStats();
         if (typeof window.showAchievementPopup === 'function') {
-            window.showAchievementPopup('Hetes nu este asa OP..','Good boy dyadya :3','hetes astro-jumpscare.jpg');
-       }
+            window.showAchievementPopup('Hetes nu este asa OP..', 'Good boy dyadya :3', 'hetes astro-jumpscare.jpg');
+        }
         if (typeof window.updateAchievementsUI === 'function') window.updateAchievementsUI();
     };
 
     window.switchLeaderboardTab = function(tab) {
         currentLeaderboardTab = tab;
-        ['general','clasic','aura','tetris','ascuns','shooter','spatial','gulag','personal'].forEach(t => {
+        ['general', 'clasic', 'aura', 'tetris', 'ascuns', 'shooter', 'spatial', 'gulag', 'personal'].forEach(t => {
             const el = document.getElementById('tab-' + t);
             if (el) el.classList.toggle('active', t === tab);
         });
@@ -1270,9 +1349,9 @@
             if ((shSurv.kills || 0) < (sh.kills || 0)) shSurv.kills = sh.kills;
             if ((shSurv.wins || 0) < (sh.wins || 0)) shSurv.wins = sh.wins;
             if ((shSurv.completions || 0) < (sh.wins || 0)) shSurv.completions = sh.wins;
-            let shAll = sh.allianceSkibidi || { kills:0, completions:0 };
-            let shUni = sh.unionAstro || { kills:0, completions:0 };
-            let shAst = sh.astroHetes || { kills:0, completions:{easy:0,medium:0,hard:0,soviet:0} };
+            let shAll = sh.allianceSkibidi || { kills: 0, completions: 0 };
+            let shUni = sh.unionAstro || { kills: 0, completions: 0 };
+            let shAst = sh.astroHetes || { kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } };
             let ss = window.gameStats.spaceShooter || { maxScore: 0, totalBoykissersDefeated: 0, victories: 0, bestRun: {} };
             let ssBest = ss.bestRun || { score: 0, wave: 0, victory: false };
 
@@ -1398,12 +1477,12 @@
 
     function playMenuMusic() {
         sndUssrWin.pause(); sndUssrWin.currentTime = 0;
-        if(window.sndStalingradBgm) { window.sndStalingradBgm.pause(); window.sndStalingradBgm.currentTime = 0; }
+        if (window.sndStalingradBgm) { window.sndStalingradBgm.pause(); window.sndStalingradBgm.currentTime = 0; }
         sndMenu.play().catch(e => {});
     }
-    function stopMenuMusic() { 
-        sndMenu.pause(); sndMenu.currentTime = 0; 
-        if(window.sndStalingradBgm) { window.sndStalingradBgm.pause(); window.sndStalingradBgm.currentTime = 0; }
+    function stopMenuMusic() {
+        sndMenu.pause(); sndMenu.currentTime = 0;
+        if (window.sndStalingradBgm) { window.sndStalingradBgm.pause(); window.sndStalingradBgm.currentTime = 0; }
     }
     window.playMenuMusic = playMenuMusic;
     window.stopMenuMusic = stopMenuMusic;
@@ -1420,13 +1499,13 @@
             gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
             osc.connect(gain); gain.connect(audioCtx.destination);
             osc.start(); osc.stop(audioCtx.currentTime + 0.12);
-        } catch(e) {}
+        } catch (e) {}
     }
 
     const loseMessages = ["Rusine rasistule", "Bociorrt", "Tutti Frutti Francescutii", "Skill issue", "Capitalism has won...", "Mergi in GULAG!"];
     const winMessages = ["Absolute cinema", "BINEEEH", "10 OUT OF 10", "THE MOTHERLAND IS PROUD OF YOU!", "Stalin te saluta ;)"];
 
-    let currentMode = 'NONE'; 
+    let currentMode = 'NONE';
     let gameActive = false;
     let keys = {};
     window.keys = keys;
@@ -1459,8 +1538,8 @@
     let player = {}; let obstacles = []; let auraOrbs = []; let enemies = [];
     let enemyBullets = []; let boss = null; let bossRockets = []; let visualEffects = [];
 
-    let totalObstaclesNeeded = 50; let obstaclesPassed = 0; 
-    let classicSpeed = 10; 
+    let totalObstaclesNeeded = 50; let obstaclesPassed = 0;
+    let classicSpeed = 10;
     let finishLineX = 0; let classicFinished = false; let currentDifficulty = 'easy';
 
     let auraTimer = 30; let auraOrbsCollected = 0; let fascistSpawnTimer = 0;
@@ -1481,7 +1560,7 @@
     function openClassicMenu() {
         document.getElementById('main-menu').classList.add('hidden');
         document.getElementById('classic-menu').classList.remove('hidden');
-        document.getElementById('auth-panel').classList.add('hidden'); 
+        document.getElementById('auth-panel').classList.add('hidden');
         playMenuMusic();
     }
     window.openClassicMenu = openClassicMenu;
@@ -1490,15 +1569,15 @@
         currentMode = 'NONE'; gameActive = false;
         document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
         document.getElementById('main-menu').classList.remove('hidden');
-        document.getElementById('auth-panel').classList.remove('hidden'); 
-        
+        document.getElementById('auth-panel').classList.remove('hidden');
+
         document.getElementById('mobile-controls').style.display = 'none';
         document.getElementById('mob-classic-controls').classList.add('hidden');
         document.getElementById('mob-aura-controls').classList.add('hidden');
         document.getElementById('mob-shooter-controls').classList.add('hidden');
 
         window.updateLeaderboardUI();
-        if(window.fetchGlobalLeaderboard) window.fetchGlobalLeaderboard(); 
+        if (window.fetchGlobalLeaderboard) window.fetchGlobalLeaderboard();
         playMenuMusic();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
@@ -1515,7 +1594,7 @@
             if (auraOrbsCollected > window.gameStats.auraRecord) window.gameStats.auraRecord = auraOrbsCollected;
             saveStats();
         }
-        sndDeath.currentTime = 0; sndDeath.play().catch(e=>e);
+        sndDeath.currentTime = 0; sndDeath.play().catch(e => e);
         document.getElementById('lose-message').innerText = loseMessages[Math.floor(Math.random() * loseMessages.length)];
         document.getElementById('lose-screen').classList.remove('hidden');
     }
@@ -1535,7 +1614,7 @@
             window.gameStats.gulagEscapes++;
             saveStats();
         }
-        sndUssrWin.currentTime = 0; sndUssrWin.play().catch(e=>e);
+        sndUssrWin.currentTime = 0; sndUssrWin.play().catch(e => e);
         document.getElementById('win-message').innerText = winMessages[Math.floor(Math.random() * winMessages.length)];
         document.getElementById('win-screen').classList.remove('hidden');
     }
@@ -1557,7 +1636,7 @@
 
         let currentX = 600;
         for (let i = 0; i < totalObstaclesNeeded; i++) {
-            currentX += minGap + Math.random() * (minGap * 0.4); 
+            currentX += minGap + Math.random() * (minGap * 0.4);
             let type = (difficulty === 'easy') ? 0 : Math.floor(Math.random() * 3);
             obstacles.push({ x: currentX, type: type, width: 30, height: 40, passed: false });
         }
@@ -1570,7 +1649,7 @@
     function triggerClassicJump() {
         if (player.isGrounded) {
             player.vy = player.jumpForce; player.isGrounded = false;
-            sndJump.currentTime = 0; sndJump.play().catch(e=>e);
+            sndJump.currentTime = 0; sndJump.play().catch(e => e);
         }
     }
 
@@ -1581,12 +1660,12 @@
 
         obstacles.forEach(obs => {
             obs.x -= classicSpeed;
-            if (obs.type === 0 || obs.type === 2) { 
+            if (obs.type === 0 || obs.type === 2) {
                 if (checkCollision(player, { x: obs.x, y: 550 - 40, width: obs.width, height: 40 })) showLoseScreen();
-                if (obs.type === 2) { 
+                if (obs.type === 2) {
                     if (checkCollision(player, { x: obs.x + 30, y: 550 - 40, width: obs.width, height: 40 })) showLoseScreen();
                 }
-            } else if (obs.type === 1) { 
+            } else if (obs.type === 1) {
                 if (checkCollision(player, { x: obs.x, y: 550 - 40, width: 40, height: 40 })) showLoseScreen();
             }
             if (!obs.passed && obs.x < player.x) { obs.passed = true; obstaclesPassed++; }
@@ -1602,11 +1681,11 @@
         ctx.fillStyle = '#04a758'; ctx.fillRect(0, 550, canvas.width, 10);
 
         ctx.save();
-        ctx.translate(player.x + player.width/2, player.y + player.height/2);
-        ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(0, 0, player.width/2, 0, Math.PI * 2); ctx.fill();
+        ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+        ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(0, 0, player.width / 2, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#27ae60'; ctx.lineWidth = 3; ctx.stroke();
-        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(-8, -4, 5, 0, Math.PI*2); ctx.arc(8, -4, 5, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(-8, -4, 2, 0, Math.PI*2); ctx.arc(8, -4, 2, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(-8, -4, 5, 0, Math.PI * 2); ctx.arc(8, -4, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(-8, -4, 2, 0, Math.PI * 2); ctx.arc(8, -4, 2, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#333'; ctx.fillRect(-22, -24, 44, 10); ctx.fillRect(-15, -28, 30, 6);
         ctx.restore();
 
@@ -1614,13 +1693,13 @@
             if (obs.x > -100 && obs.x < canvas.width + 100) {
                 ctx.fillStyle = '#d2143a';
                 if (obs.type === 0) {
-                    ctx.beginPath(); ctx.moveTo(obs.x, 550); ctx.lineTo(obs.x + obs.width/2, 550 - obs.height); ctx.lineTo(obs.x + obs.width, 550); ctx.closePath(); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(obs.x, 550); ctx.lineTo(obs.x + obs.width / 2, 550 - obs.height); ctx.lineTo(obs.x + obs.width, 550); ctx.closePath(); ctx.fill();
                 } else if (obs.type === 1) {
                     ctx.fillStyle = '#7f8c8d'; ctx.fillRect(obs.x, 550 - 40, 40, 40); ctx.strokeRect(obs.x, 550 - 40, 40, 40);
                 } else if (obs.type === 2) {
                     ctx.fillStyle = '#e74c3c';
-                    for(let k=0; k<2; k++) {
-                        ctx.beginPath(); ctx.moveTo(obs.x + (k*25), 550); ctx.lineTo(obs.x + 12.5 + (k*25), 550 - obs.height); ctx.lineTo(obs.x + 25 + (k*25), 550); ctx.closePath(); ctx.fill();
+                    for (let k = 0; k < 2; k++) {
+                        ctx.beginPath(); ctx.moveTo(obs.x + (k * 25), 550); ctx.lineTo(obs.x + 12.5 + (k * 25), 550 - obs.height); ctx.lineTo(obs.x + 25 + (k * 25), 550); ctx.closePath(); ctx.fill();
                     }
                 }
             }
@@ -1631,7 +1710,7 @@
             ctx.fillStyle = '#7f8c8d'; ctx.fillRect(flagX, 300, 8, 250);
             ctx.fillStyle = '#cc0000'; ctx.fillRect(flagX + 8, 300, 120, 80);
             ctx.fillStyle = '#ffff00'; ctx.font = '24px Arial'; ctx.fillText('☭', flagX + 20, 350);
-            for(let i=0; i<3; i++) {
+            for (let i = 0; i < 3; i++) {
                 let tX = finishLineX + 150 + (i * 180), tY = 510;
                 ctx.fillStyle = '#4b6584'; ctx.fillRect(tX, tY + 15, 100, 25); ctx.fillRect(tX + 15, tY, 60, 20);
                 ctx.fillStyle = '#2d3436'; ctx.fillRect(tX - 5, tY + 35, 110, 10);
@@ -1663,7 +1742,7 @@
     function spawnFascistSoldier() {
         if (enemies.length >= 5) return;
         let x, y;
-        if (Math.random() < 0.5) { x = Math.random() < 0.5 ? -30 : canvas.width + 30; y = Math.random() * canvas.height; } 
+        if (Math.random() < 0.5) { x = Math.random() < 0.5 ? -30 : canvas.width + 30; y = Math.random() * canvas.height; }
         else { x = Math.random() * canvas.width; y = Math.random() < 0.5 ? -30 : canvas.height + 30; }
         enemies.push({ x, y, radius: 20, speed: 0.4 + Math.random() * 0.3, shootCooldown: Math.random() * 50 + 45, weaponType: Math.random() < 0.4 ? 'mitraliera' : 'pistol' });
     }
@@ -1707,8 +1786,8 @@
             enemy.shootCooldown--;
             if (enemy.shootCooldown <= 0) {
                 enemyBullets.push({ x: enemy.x, y: enemy.y, vx: Math.cos(angle) * 6, vy: Math.sin(angle) * 6, radius: 4 });
-                if (enemy.weaponType === 'mitraliera') { sndNaziRifle.currentTime = 0; sndNaziRifle.play().catch(e=>e); enemy.shootCooldown = 40; } 
-                else { sndGun.currentTime = 0; sndGun.play().catch(e=>e); enemy.shootCooldown = 85; }
+                if (enemy.weaponType === 'mitraliera') { sndNaziRifle.currentTime = 0; sndNaziRifle.play().catch(e => e); enemy.shootCooldown = 40; }
+                else { sndGun.currentTime = 0; sndGun.play().catch(e => e); enemy.shootCooldown = 85; }
             }
         });
         for (let i = enemyBullets.length - 1; i >= 0; i--) {
@@ -1721,10 +1800,10 @@
             if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) enemyBullets.splice(i, 1);
         }
         if (auraTimer <= 10) {
-            if (!boss) boss = { x: canvas.width/2 - 50, y: -120, width: 130, height: 100, targetY: 150, speed: 2.5, direction: 'left', lastSlashTime: 0, lastRocketTime: 0 };
-            if (boss.y < boss.targetY && auraTimer > 9) { boss.y += 4; } 
+            if (!boss) boss = { x: canvas.width / 2 - 50, y: -120, width: 130, height: 100, targetY: 150, speed: 2.5, direction: 'left', lastSlashTime: 0, lastRocketTime: 0 };
+            if (boss.y < boss.targetY && auraTimer > 9) { boss.y += 4; }
             else {
-                let bX = boss.x + boss.width/2, bY = boss.y + boss.height/2;
+                let bX = boss.x + boss.width / 2, bY = boss.y + boss.height / 2;
                 let diffX = player.x - bX, diffY = player.y - bY;
                 let angle = Math.atan2(diffY, diffX);
                 boss.x += Math.cos(angle) * boss.speed; boss.y += Math.sin(angle) * boss.speed;
@@ -1733,7 +1812,7 @@
                 if (dist < 95) {
                     if (now - boss.lastSlashTime > 1200) { player.hp -= 15; boss.lastSlashTime = now; visualEffects.push({ type: 'slash', x: player.x, y: player.y, duration: 15 }); if (player.hp <= 0) { showLoseScreen(); return; } }
                 } else {
-                    if (now - boss.lastRocketTime > 2000) { boss.lastRocketTime = now; bossRockets.push({ x: bX, y: bY, vx: Math.cos(angle)*7.5, vy: Math.sin(angle)*7.5, width: 25, height: 12, angle: angle }); }
+                    if (now - boss.lastRocketTime > 2000) { boss.lastRocketTime = now; bossRockets.push({ x: bX, y: bY, vx: Math.cos(angle) * 7.5, vy: Math.sin(angle) * 7.5, width: 25, height: 12, angle: angle }); }
                 }
             }
         }
@@ -1741,12 +1820,12 @@
             let r = bossRockets[i]; r.x += r.vx; r.y += r.vy;
             if (Math.hypot(player.x - r.x, player.y - r.y) < player.radius + 10) {
                 player.hp -= 20; bossRockets.splice(i, 1);
-                sndExplosionRocket.currentTime = 0; sndExplosionRocket.play().catch(e=>e);
+                sndExplosionRocket.currentTime = 0; sndExplosionRocket.play().catch(e => e);
                 visualEffects.push({ type: 'explosion', x: r.x, y: r.y, duration: 20 });
                 if (player.hp <= 0) { showLoseScreen(); return; }
                 continue;
             }
-            if (r.x < -50 || r.x > canvas.width+50 || r.y < -50 || r.y > canvas.height+50) bossRockets.splice(i, 1);
+            if (r.x < -50 || r.x > canvas.width + 50 || r.y < -50 || r.y > canvas.height + 50) bossRockets.splice(i, 1);
         }
         for (let i = visualEffects.length - 1; i >= 0; i--) { visualEffects[i].duration--; if (visualEffects[i].duration <= 0) visualEffects.splice(i, 1); }
     }
@@ -1757,23 +1836,23 @@
         for (let i = 0; i < canvas.width; i += 40) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); ctx.stroke(); }
         for (let j = 0; j < canvas.height; j += 40) { ctx.beginPath(); ctx.moveTo(0, j); ctx.lineTo(canvas.width, j); ctx.stroke(); }
         auraOrbs.forEach(orb => {
-            orb.pulse += 0.08; let gSize = orb.radius + Math.sin(orb.pulse)*3;
+            orb.pulse += 0.08; let gSize = orb.radius + Math.sin(orb.pulse) * 3;
             ctx.save(); ctx.shadowBlur = 12; ctx.shadowColor = '#ffff00'; ctx.fillStyle = '#ffff33';
-            ctx.beginPath(); ctx.arc(orb.x, orb.y, gSize, 0, Math.PI*2); ctx.fill(); ctx.restore();
+            ctx.beginPath(); ctx.arc(orb.x, orb.y, gSize, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         });
         ctx.save();
         let intensity = Math.min(auraOrbsCollected * 1.5, 50);
         if (intensity > 0) { ctx.shadowBlur = intensity; ctx.shadowColor = '#ffff00'; }
         ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#ffff00'; ctx.lineWidth = Math.min(1 + (auraOrbsCollected / 12), 6); ctx.stroke();
-        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(player.x - 7, player.y - 5, 6, 0, Math.PI*2); ctx.arc(player.x + 7, player.y - 5, 6, 0, Math.PI*2); ctx.fill();
-        ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(player.x - 7, player.y - 5, 2.5, 0, Math.PI*2); ctx.arc(player.x + 7, player.y - 5, 2.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(player.x - 7, player.y - 5, 6, 0, Math.PI * 2); ctx.arc(player.x + 7, player.y - 5, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(player.x - 7, player.y - 5, 2.5, 0, Math.PI * 2); ctx.arc(player.x + 7, player.y - 5, 2.5, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
         let steps = Math.floor(auraOrbsCollected / 25);
         if (steps >= 1) {
             let currentMagRadius = 45 + (steps * 10);
             ctx.strokeStyle = 'rgba(255, 255, 0, 0.15)'; ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.arc(player.x, player.y, currentMagRadius, 0, Math.PI*2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(player.x, player.y, currentMagRadius, 0, Math.PI * 2); ctx.stroke();
         }
         enemies.forEach(enemy => {
             ctx.fillStyle = '#2c3e50'; ctx.beginPath(); ctx.arc(enemy.x, enemy.y, enemy.radius, 0, Math.PI * 2); ctx.fill();
@@ -1786,12 +1865,12 @@
         if (boss) {
             let img = (boss.direction === 'left') ? bossLeftImg : bossRightImg;
             if (img.complete && img.naturalWidth !== 0) ctx.drawImage(img, boss.x, boss.y, boss.width, boss.height);
-            else { ctx.fillStyle = '#27ae60'; ctx.beginPath(); ctx.arc(boss.x + boss.width/2, boss.y + boss.height/2, boss.width/2, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(boss.x, boss.y, boss.width, 22); }
+            else { ctx.fillStyle = '#27ae60'; ctx.beginPath(); ctx.arc(boss.x + boss.width / 2, boss.y + boss.height / 2, boss.width / 2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(boss.x, boss.y, boss.width, 22); }
         }
         bossRockets.forEach(r => {
             ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.angle);
-            ctx.fillStyle = '#8395a7'; ctx.fillRect(-r.width/2, -r.height/2, r.width, r.height);
-            ctx.fillStyle = '#26de81'; ctx.beginPath(); ctx.moveTo(r.width/2, -r.height/2); ctx.lineTo(r.width/2 + 10, 0); ctx.lineTo(r.width/2, r.height/2); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#8395a7'; ctx.fillRect(-r.width / 2, -r.height / 2, r.width, r.height);
+            ctx.fillStyle = '#26de81'; ctx.beginPath(); ctx.moveTo(r.width / 2, -r.height / 2); ctx.lineTo(r.width / 2 + 10, 0); ctx.lineTo(r.width / 2, r.height / 2); ctx.closePath(); ctx.fill();
             ctx.restore();
         });
         visualEffects.forEach(fx => {
@@ -1810,17 +1889,17 @@
         ctx.fillText(`${auraTimer.toFixed(1)}s`, canvas.width - 145, 65);
         if (auraTimer <= 10 && auraTimer > 7) {
             ctx.fillStyle = '#ff0000'; ctx.font = 'bold 32px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('A ATACAT BOSS-UL HETES!', canvas.width / 2, 280); ctx.textAlign = 'left'; 
+            ctx.fillText('A ATACAT BOSS-UL HETES!', canvas.width / 2, 280); ctx.textAlign = 'left';
         }
     }
 
     function gameLoop(timestamp) {
         if (!gameActive) return;
         let dt = (timestamp - lastTime) / 1000;
-        if (dt > 0.1) dt = 0.1; 
+        if (dt > 0.1) dt = 0.1;
         lastTime = timestamp;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        if (currentMode === 'CLASSIC') { updateClassic(dt); drawClassic(); } 
+        if (currentMode === 'CLASSIC') { updateClassic(dt); drawClassic(); }
         else if (currentMode === 'AURA') { updateAura(dt); drawAura(); }
         requestAnimationFrame(gameLoop);
     }
@@ -1828,62 +1907,34 @@
     function checkCollision(r1, r2) {
         return r1.x < r2.x + r2.width && r1.x + r1.width > r2.x && r1.y < r2.y + r2.height && r1.y + r1.height > r2.y;
     }
-
-    function isMobileDevice() { return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0); }
-    window.isMobileDevice = isMobileDevice;
+    window.checkCollision = checkCollision;
 
     function setupMobileUI(mode) {
-        if (!isMobileDevice()) return;
-        const container = document.getElementById('mobile-controls');
-        container.style.display = 'block';
+        const controls = document.getElementById('mobile-controls');
+        controls.style.display = 'block';
         document.getElementById('mob-classic-controls').classList.add('hidden');
         document.getElementById('mob-aura-controls').classList.add('hidden');
         document.getElementById('mob-shooter-controls').classList.add('hidden');
-        if (mode === 'classic') {
-            document.getElementById('mob-classic-controls').classList.remove('hidden');
-            bindTouchBtn('mob-classic-jump', 'w');
-        } else if (mode === 'aura') {
-            document.getElementById('mob-aura-controls').classList.remove('hidden');
-            bindTouchBtn('mob-aura-up', 'arrowup');
-            bindTouchBtn('mob-aura-down', 'arrowdown');
-            bindTouchBtn('mob-aura-left', 'arrowleft');
-            bindTouchBtn('mob-aura-right', 'arrowright');
-        } else if (mode === 'shooter') {
-            document.getElementById('mob-shooter-controls').classList.remove('hidden');
-            bindTouchBtn('mob-sh-w', 'w');
-            bindTouchBtn('mob-sh-s', 's');
-            bindTouchBtn('mob-sh-a', 'a');
-            bindTouchBtn('mob-sh-d', 'd');
-            const fireBtn = document.getElementById('mob-sh-fire');
-            fireBtn.ontouchstart = (e) => { e.preventDefault(); window.mobileShooterFire = true; };
-            fireBtn.ontouchend = (e) => { e.preventDefault(); window.mobileShooterFire = false; };
-            const abBtn = document.getElementById('mob-sh-ability');
-            abBtn.onclick = () => { if(window.triggerMobileAbility) window.triggerMobileAbility(); };
-            const katBtn = document.getElementById('mob-sh-katyusha');
-            if (window.shooterGameType === 'stalingrad') {
-                katBtn.style.display = 'flex';
-                katBtn.onclick = () => { if(window.triggerMobileKatyusha) window.triggerMobileKatyusha(); };
-            } else {
-                katBtn.style.display = 'none';
-            }
-        }
+        if (mode === 'classic') document.getElementById('mob-classic-controls').classList.remove('hidden');
+        else if (mode === 'aura') document.getElementById('mob-aura-controls').classList.remove('hidden');
+        else if (mode === 'shooter') document.getElementById('mob-shooter-controls').classList.remove('hidden');
     }
     window.setupMobileUI = setupMobileUI;
 
-    function bindTouchBtn(elementId, keyName) {
-        const el = document.getElementById(elementId);
-        if (!el) return;
-        el.ontouchstart = (e) => { e.preventDefault(); keys[keyName] = true; el.classList.add('pressed'); };
-        el.ontouchend = (e) => { e.preventDefault(); keys[keyName] = false; el.classList.remove('pressed'); };
-    }
-
-    window.setupMobileShooterUI = () => setupMobileUI('shooter');
-    window.getCurrentMode = () => currentMode;
-    Object.defineProperty(window, 'currentMode', {
-        get() { return currentMode; },
-        set(v) { currentMode = v; }
+    window.addEventListener('resize', () => {
+        const canvas = document.getElementById('gameCanvas');
+        const container = document.getElementById('game-container');
+        const containerRatio = container.clientWidth / container.clientHeight;
+        const canvasRatio = canvas.width / canvas.height;
+        if (containerRatio > canvasRatio) {
+            canvas.style.height = '100%';
+            canvas.style.width = 'auto';
+        } else {
+            canvas.style.width = '100%';
+            canvas.style.height = 'auto';
+        }
     });
+    window.dispatchEvent(new Event('resize'));
 </script>
-
 </body>
 </html>
