@@ -557,6 +557,44 @@
     window.globalUsersList = [];
     window.currentUserDisplayName = "Anonim";
 
+    // ← FIX: Funcție pentru statistici default (folosită la logout și la cont nou fără date)
+    function getDefaultGameStats() {
+        return {
+            classicCompletions: { easy: 0, medium: 0, hard: 0, soviet: 0 },
+            auraCompletions: 0,
+            auraRecord: 0,
+            gulagEscapes: 0,
+            tetrisScore: 0,
+            tetrisOriginalScore: 0,
+            tetrisBerlinScore: 0,
+            hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
+            achievements: { astroHetesUnlocked: false },
+            spaceShooter: {
+                maxScore: 0,
+                totalBoykissersDefeated: 0,
+                achievements: {
+                    maiorDefeated: false, maresalDefeated: false, kills5000: false,
+                    astroGeneralDefeated: false, secretarGeneralDefeated: false, totalVictory: false
+                },
+                bestRun: { score: 0, wave: 0, kills: 0, victory: false },
+                victories: 0
+            },
+            shooter: {
+                kills: 0, wins: 0, score: 0,
+                survival: { kills: 0, wins: 0, completions: 0 },
+                allianceSkibidi: { kills: 0, completions: 0 },
+                unionAstro: { kills: 0, completions: 0 },
+                astroHetes: { kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } }
+            }
+        };
+    }
+
+    // ← FIX: Reset complet al statisticilor locale + localStorage
+    function resetGameStats() {
+        window.gameStats = getDefaultGameStats();
+        localStorage.removeItem('catalin_game_stats');
+    }
+
     function updateNameUI(nameSet) {
         if (nameSet && nameSet !== "Anonim") {
             displayNameInput.classList.add('hidden');
@@ -657,6 +695,7 @@
                 }
             } else {
                 window.currentUserDisplayName = "Anonim";
+                resetGameStats();                       // ← FIX: cont nou fără date în cloud → stats curate
                 updateNameUI(null);
             }
             window.updateLeaderboardUI();
@@ -666,6 +705,7 @@
 
     window.syncStatsToCloud = async function() {
         if (!auth.currentUser) return;
+        if (window.currentUserDisplayName === "Anonim") return;   // ← FIX: nu salva fără nume
         try {
             let stats = window.gameStats;
             stats.shooter = stats.shooter || { kills: 0, wins: 0, score: 0 };
@@ -827,8 +867,10 @@
     btnLogout.addEventListener('click', () => {
         signOut(auth).then(() => {
             window.currentUserDisplayName = "Anonim";
+            resetGameStats();                              // ← FIX: golește stats la logout
             updateNameUI(null);
             window.updateLeaderboardUI();
+            if (window.updateAchievementsUI) window.updateAchievementsUI();
         });
     });
 
