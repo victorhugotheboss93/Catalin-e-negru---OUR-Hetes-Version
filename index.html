@@ -5,7 +5,7 @@
     <meta name="google-site-verification" content="_ob0-oeemaraqDbeUweh1NQw1XIawSZ0dS44O__onn4" />
     <meta name="description" content="Catalin e negru - OUR HETES Version - joc indie cu moduri multiple: clasic, aura, tetris, shooter, gulag, hide and seek."/>
     <meta name="robots" content="index, follow"/>
-    <title>Catalin e negru - OUR HETES V6</title>
+    <title>Catalin e negru - OUR HETES V7</title>
     <style>
         * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
         body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: white; }
@@ -65,6 +65,8 @@
         .btn-soviet { background: #cc0000 !important; color: #ffff00 !important; border: 3px solid #ffff00; box-shadow: 0 0 15px #ffcc00; text-shadow: 1px 1px 0px #000; border-left: 8px solid #ffff00; }
         .btn-spatial { background: linear-gradient(135deg, #1a1a2e, #16213e) !important; color: #ff6b6b !important; border: 2px solid #ff6b6b; border-left: 8px solid #ff6b6b; box-shadow: 0 0 15px rgba(255, 107, 107, 0.4); }
         .btn-spatial:hover { background: linear-gradient(135deg, #16213e, #1a1a2e) !important; box-shadow: 0 0 25px rgba(255, 107, 107, 0.6); }
+        .btn-clicker { background: linear-gradient(135deg, #2c1810, #4a2c1a) !important; color: #ffaa00 !important; border: 2px solid #ffaa00; border-left: 8px solid #ffaa00; box-shadow: 0 0 15px rgba(255, 170, 0, 0.4); }
+        .btn-clicker:hover { background: linear-gradient(135deg, #4a2c1a, #2c1810) !important; box-shadow: 0 0 25px rgba(255, 170, 0, 0.6); }
         .btn-back { background: #555; margin-top: 10px; font-size: 18px; padding: 10px 20px; }
         .end-title { font-size: 50px; font-weight: bold; margin-bottom: 30px; text-align: center; text-shadow: 2px 2px 5px rgba(0,0,0,0.5); }
         .lose-screen .end-title { color: #ff3333; }
@@ -196,17 +198,27 @@
                     <button id="tab-shooter" class="tab-btn" onclick="window.switchLeaderboardTab('shooter')">Shooter</button>
                     <button id="tab-spatial" class="tab-btn" onclick="window.switchLeaderboardTab('spatial')">Spatial</button>
                     <button id="tab-gulag" class="tab-btn" onclick="window.switchLeaderboardTab('gulag')">Gulag</button>
+                    <button id="tab-clicker" class="tab-btn" onclick="window.switchLeaderboardTab('clicker')">Clicker</button>
                 </div>
                 <div id="leaderboard-content" class="tab-content"></div>
             </div>
 
             <div class="title-area">
                 <h1 class="main-title">Catalin e negru</h1>
-                <h2 class="subtitle">OUR HETES VERSION V6</h2>
+                <h2 class="subtitle">OUR HETES VERSION V7</h2>
             </div>
             
             <div class="update-log">
                 <h3>Update Log</h3>
+                <strong>V7: Modul Clicker</strong><br>
+                <strong>Hetes a cerut extrem de mult acest mod</strong><br>
+                apesi pe personajul tau pentru scor<br>
+                personajul se schimba in functie de scor<br>
+                poti face upgrade<br>
+                <strong>Revolutie pentru upgrade</strong><br>
+                meniu de selectare muzica<br>
+                nou cutscene si noi achivements<br><br>
+
                 <strong>V6: Modul Hetes Anti-furry Spatial</strong><br>
                 <strong>Robert a avut ideea acestui mod si este preferatul lui T.G.</strong><br>
                 modul este inspirat dupa vechiul mod "Modul Skibidi Hetes" de pe jocul original<br>
@@ -217,6 +229,7 @@
                 noi achievements<br>
                 cutscene,achievements si zona secreta la noul mod, care necesita un achievement :3<br>
                 <strong>cred ca Hetus si-ar dori sa cenzurez Boykisser, dar nici gand ca fac asta >:3</strong><br><br><br>
+
                 <strong>V5.3: Modul Astro Hetes</strong><br>
                 modul shooter este acum impartit pe mai multe categorii si meniuri<br>
                 te poti juca ca Astro Hetes unde trebuie sa te lupti cu inamicii<br>
@@ -272,6 +285,8 @@
             <button id="btn-gulag-escape" class="btn btn-soviet" onclick="window.startGulagSession()">Modul Gulag Escape</button>
             <button class="btn btn-aura" style="border-left-color: #e17055;" onclick="window.startSandboxMode()">Modul Sandbox</button>
             <button class="btn btn-tetris" onclick="if(window.openTetrisMenu) window.openTetrisMenu(); else if(window.tetrisMenu) window.tetrisMenu();">Modul Tetris</button>
+            <!-- ✅ BUTON NOU: Modul Clicker -->
+            <button class="btn btn-clicker" onclick="if(window.startClickerMode) window.startClickerMode(); else alert('Modul Clicker se încarcă... (verifică idontlikethisbuthetusreallywantsitbutidontthinkhewillplayitanyway.js)');">Modul Clicker</button>
         </div>
 
         <button class="btn-credits" onclick="toggleCredits()">Credite</button>
@@ -314,6 +329,14 @@
                 <div>И вновь продолжается бой - A. Pakhmutova - Cantaret: L. Leshenko (1974) (Modul Hetes Anti-furry Spatial)</div>
                 <div>Burgundian Lullaby - Ayden George Remix (Modul Hetes Anti-furry Spatial - Victorie)</div>
                 <div>Anthem of the USSR – Sovietwave Version (Modul Hetes Anti-furry Spatial - Înfrângere)</div>
+                <div>Полюшко поле - synthwave remix - Ayden George</div>
+                <div>Партизанская - synthwave remix - Ayden George</div>
+<div>Варшавянка - sovietwave remix - Comecon Red</div>
+<div>Служить России - synthwave remix - MSW (@mamagnusmusic)</div>
+<div>Красная Армия всех сильней - 8 bit remix - Anna (@nanasohryu)</div><br>
+<div>The Internationale - instrumental - allpowertothesoviets (sursa)</div>
+<div>THE INTERNATIONALE (RUSSIAN) - CHRONONET-76 (sursa)</div><br>
+
                 <br>
                 <div>Unele melodii sunt modificate(pitch,viteza sau reverb) de catre Tovarisch Gabi</div>
                 <br>
@@ -321,9 +344,17 @@
                 <div>Наш гимн - Hard Bass School</div>
                 <div>Триpoloски - Davay</div>
                 <div>Cheeki Breeki Hardbass Anthem - apartje</div>
-                <div>Kalinka Hardbass Remix - DJ Bonebreaker</div>
+                <div>Kalinka Hardbass Remix - DJ Bonebreaker</div><br><br>
+
+<div class="credits-section-title">Videoclipuri cutscene</div>
+<div><a href="https://www.youtube.com/watch?v=h8TeA1UvlYM&pp=ygUNbGVuaW4gZm9vdGFnZQ%3D%3D">Filmare color Lenin</a></div
+<div><a href="https://www.youtube.com/watch?v=S11eaDesKLA&list=RDS11eaDesKLA&start_radio=1">Filmare cu asaltul asupra Palatului de Iarnă</a></div>
             </div>
+
+
         </div>
+
+
 
         <div id="achievements-modal" class="achievements-modal hidden">
             <div class="achievements-header">
@@ -522,6 +553,8 @@
 <script src="gulag.js"></script>
 <script src="tetris.js"></script>
 <script src="ascuns.js"></script>
+<!-- ✅ SCRIPT NOU: Modul Clicker -->
+<script src="idontlikethisbuthetusreallywantsitbutidontthinkhewillplayitanyway.js"></script>
 
 <!-- Firebase -->
 <script type="module">
@@ -561,7 +594,7 @@
     let pendingRegisterStats = null;
 
     // ============================================================
-    // ✅ STATISTICI DEFAULT COMPLETE
+    // ✅ STATISTICI DEFAULT COMPLETE (am adăugat clickerScore)
     // ============================================================
     function getDefaultGameStats() {
         return {
@@ -572,8 +605,11 @@
             tetrisScore: 0,
             tetrisOriginalScore: 0,
             tetrisBerlinScore: 0,
+            // ✅ Câmp nou pentru Modul Clicker
+            clickerScore: 0,
+            clicker: { clickValue: 1, upgradeClickLevel: 0, fuel: 0, generators: 0, leninBustOwned: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false, revolutionMultiplier: 1, revolutionCount: 0 },
             hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
-            achievements: { astroHetesUnlocked: false },
+            achievements: { astroHetesUnlocked: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false },
             spaceShooter: {
                 maxScore: 0,
                 totalBoykissersDefeated: 0,
@@ -604,8 +640,6 @@
 
     // ============================================================
     // ✅ deepMergeMax - îmbină cloud + local luând MAXIMUL
-    //    (păstrat pentru cazurile în care e nevoie, dar acum nu-l mai
-    //     folosim la login dacă cloud-ul are deja date)
     // ============================================================
     function deepMergeMax(cloud, local) {
         if (cloud === undefined || cloud === null) return local;
@@ -629,12 +663,11 @@
     window.deepMergeMax = deepMergeMax;
 
     // ============================================================
-    // ✅ resetGameStats - resetează complet stats-urile și șterge localStorage
+    // ✅ resetGameStats
     // ============================================================
     function resetGameStats() {
         window.gameStats = getDefaultGameStats();
         localStorage.removeItem('catalin_game_stats');
-        // Nu mai salvăm nimic, lăsăm device-ul curat
     }
     window.resetGameStats = resetGameStats;
 
@@ -664,11 +697,7 @@
     }
 
     // ============================================================
-    // ✅ loadPersonalStatsFromCloud - RESTAURARE COMPLETĂ LA LOGIN
-    //    Dacă cloud-ul are date -> folosim DOAR cloud (nu mai facem merge
-    //    cu stats locale, ca să nu „fure" date dintr-un cont vechi).
-    //    Dacă cloud-ul e gol -> păstrăm stats locale (progres făcut fără cont)
-    //    și le urcăm în cloud.
+    // ✅ loadPersonalStatsFromCloud
     // ============================================================
     async function loadPersonalStatsFromCloud(uid) {
         try {
@@ -681,25 +710,22 @@
                 updateNameUI(data.displayName);
 
                 if (data.stats && (data.stats.classicCompletions || data.stats.auraRecord || data.stats.shooter)) {
-                    // ✅ Cloud-ul are date reale -> folosim DOAR cloud-ul
-                    //    și suprascriem orice stats locale (pot fi de la alt cont)
                     window.gameStats = deepMergeMax(getDefaultGameStats(), data.stats);
-                } else {
-                    // Cloud-ul e gol sau aproape gol -> păstrăm stats locale
-                    // (progres făcut fără cont) și le urcăm la cloud
-                    // (dar NU facem merge cu datele vechi din cloud, că nu există)
                 }
 
                 if (window.gameStats.shooter) {
                     window.gameStats.shooter = migrateShooterStats(window.gameStats.shooter);
                 }
+                // ✅ Asigură clickerScore + upgrade-urile Modului Clicker (per cont)
+                if (typeof window.gameStats.clickerScore !== 'number') {
+                    window.gameStats.clickerScore = window.gameStats.clickerScore || 0;
+                }
+                if (window.normalizeClickerStats) window.normalizeClickerStats(window.gameStats);
 
                 localStorage.setItem('catalin_game_stats', JSON.stringify(window.gameStats));
             } else {
-                // Cont nou, fără date în cloud
                 window.currentUserDisplayName = "Anonim";
                 updateNameUI(null);
-                // Păstrăm stats locale (dacă există) — vor fi urcate la cloud
                 if (!window.gameStats) {
                     window.gameStats = getDefaultGameStats();
                 }
@@ -709,15 +735,17 @@
             if (window.updateAchievementsUI) window.updateAchievementsUI();
         } catch (e) {
             console.error("Eroare încărcare profil", e);
-            // Fallback din cache local (dar NU suprascriem stats-urile locale existente)
             try {
                 const docRef = doc(db, "users", uid);
                 const docSnap = await getDoc(docRef);
                 if (docSnap.exists() && docSnap.data().stats) {
-                    // Dacă reușim măcar din cache, folosim cloud-ul
                     window.gameStats = deepMergeMax(getDefaultGameStats(), docSnap.data().stats);
                     window.currentUserDisplayName = docSnap.data().displayName || "Anonim";
                     updateNameUI(docSnap.data().displayName);
+                    if (typeof window.gameStats.clickerScore !== 'number') {
+                        window.gameStats.clickerScore = window.gameStats.clickerScore || 0;
+                    }
+                    if (window.normalizeClickerStats) window.normalizeClickerStats(window.gameStats);
                     localStorage.setItem('catalin_game_stats', JSON.stringify(window.gameStats));
                     if (window.updateLeaderboardUI) window.updateLeaderboardUI();
                     if (window.updateAchievementsUI) window.updateAchievementsUI();
@@ -727,8 +755,7 @@
     }
 
     // ============================================================
-    // ✅ syncStatsToCloud - acum NU mai face merge cu cloud-ul vechi
-    //    Scrie direct stats-urile curente (care sunt deja corecte)
+    // ✅ syncStatsToCloud (include clickerScore în totalScore)
     // ============================================================
     window.syncStatsToCloud = async function() {
         if (!auth.currentUser) return;
@@ -743,11 +770,15 @@
             if ((stats.shooter.survival.kills || 0) > (stats.shooter.kills || 0)) stats.shooter.kills = stats.shooter.survival.kills;
             if ((stats.shooter.survival.wins || 0) > (stats.shooter.wins || 0)) stats.shooter.wins = stats.shooter.survival.wins;
 
-            // Calcul totalScore
+            // ✅ Asigură clickerScore + upgrade-urile Modului Clicker
+            if (typeof stats.clickerScore !== 'number') stats.clickerScore = stats.clickerScore || 0;
+            if (window.normalizeClickerStats) window.normalizeClickerStats(stats);
+
             let tOrig = stats.tetrisOriginalScore || 0;
             let tBerl = stats.tetrisBerlinScore || 0;
             let tetrisTotal = Math.max(tOrig, tBerl, stats.tetrisScore || 0);
 
+            // ✅ Clicker-ul contribuie la totalScore (poți modifica multiplicatorul)
             let calculatedTotalScore =
                 (stats.auraRecord || 0) * 10 +
                 (stats.classicCompletions?.easy || 0) * 50 +
@@ -757,6 +788,7 @@
                 (stats.auraCompletions || 0) * 500 +
                 (stats.gulagEscapes || 0) * 2000 +
                 tetrisTotal +
+                window.getClickerTotalScore(stats) +   // ✅ Clicker (+ revoluții)
                 ((stats.hideAndSeek && stats.hideAndSeek.hiderWins) || 0) * 300 +
                 ((stats.shooter && stats.shooter.score) || 0) +
                 ((stats.spaceShooter && stats.spaceShooter.maxScore) || 0);
@@ -777,7 +809,7 @@
     };
 
     // ============================================================
-    // fetchGlobalLeaderboard - neschimbat
+    // fetchGlobalLeaderboard (adaugă clickerScore)
     // ============================================================
     window.fetchGlobalLeaderboard = async function() {
         try {
@@ -801,6 +833,11 @@
                     let tBerl = data.stats?.tetrisBerlinScore || 0;
                     let tScore = Math.max(tOrig, tBerl, data.stats?.tetrisScore || 0);
 
+                    let clickerScore = data.stats?.clickerScore || 0;
+                    let clickerRevs = Math.max(data.stats?.clicker?.revolutionCount || 0, data.stats?.clickerStats?.revolutions || 0);
+                    let clickerMult = clickerRevs > 0 ? 2 * clickerRevs : 1;
+                    let clickerTotal = clickerScore + window.clickerRevolutionScoreSpent(clickerRevs);
+
                     let hsWins = (data.stats?.hideAndSeek?.hiderWins || 0);
                     let hsBossKills = (data.stats?.hideAndSeek?.bossKills || 0);
 
@@ -817,7 +854,7 @@
                     let ssData = data.stats?.spaceShooter || { maxScore: 0, totalBoykissersDefeated: 0, victories: 0 };
                     let ssBestRun = ssData.bestRun || { score: 0, wave: 0, victory: false };
 
-                    let calcTotal = (aRec * 10) + (eW * 50) + (mW * 150) + (hW * 350) + (sW * 1000) + (aComp * 500) + (gEsc * 2000) + tScore + (hsWins * 300) + (sh.score || 0) + (ssData.maxScore || 0);
+                    let calcTotal = (aRec * 10) + (eW * 50) + (mW * 150) + (hW * 350) + (sW * 1000) + (aComp * 500) + (gEsc * 2000) + tScore + clickerTotal + (hsWins * 300) + (sh.score || 0) + (ssData.maxScore || 0);
 
                     window.globalUsersList.push({
                         name: data.displayName,
@@ -829,6 +866,9 @@
                         tetrisScore: tScore,
                         tetrisOriginalScore: tOrig,
                         tetrisBerlinScore: tBerl,
+                        clickerScore: clickerScore,   // ✅
+                        clickerRevolutions: clickerRevs,
+                        clickerMultiplier: clickerMult,
                         ascunsWins: hsWins,
                         ascunsBossKills: hsBossKills,
                         shooterSurvivalKills: shSurvival.kills,
@@ -883,32 +923,29 @@
     });
 
     // ============================================================
-    // ✅ ÎNREGISTRARE - salvează stats locale înainte de creare cont
-    //    și le încarcă în cloud după ce contul e creat
+    // ÎNREGISTRARE - salvează stats locale înainte de creare cont
     // ============================================================
     btnRegister.addEventListener('click', () => {
         const email = emailInput.value;
         const password = passwordInput.value;
         if (!email || !password) return alert("Introdu email și parolă!");
 
-        // ✅ PASUL 1: Salvăm stats-urile locale curente (progres făcut fără cont)
         pendingRegisterStats = JSON.parse(JSON.stringify(window.gameStats || getDefaultGameStats()));
 
         createUserWithEmailAndPassword(auth, email, password)
             .then(async (userCredential) => {
-                // ✅ PASUL 2: După crearea contului, încărcăm stats-urile locale în cloud
-                // (dacă există progres făcut fără cont)
                 const user = userCredential.user;
                 const docRef = doc(db, "users", user.uid);
 
-                // Verificăm dacă contul abia creat are deja date (nu ar trebui)
                 const snap = await getDoc(docRef);
                 if (!snap.exists() || !snap.data().stats) {
-                    // Cont nou -> punem stats-urile locale (pendingRegisterStats)
                     if (pendingRegisterStats) {
-                        // Setăm stats-urile locale în window.gameStats
                         window.gameStats = pendingRegisterStats;
-                        // Urcăm în cloud (fără merge cu nimic, că e cont nou)
+                        // Asigură clickerScore + upgrade-urile Modului Clicker
+                        if (typeof window.gameStats.clickerScore !== 'number') {
+                            window.gameStats.clickerScore = window.gameStats.clickerScore || 0;
+                        }
+                        if (window.normalizeClickerStats) window.normalizeClickerStats(window.gameStats);
                         await setDoc(docRef, {
                             email: user.email,
                             displayName: "Anonim",
@@ -928,25 +965,22 @@
     });
 
     // ============================================================
-    // LOGIN - neschimbat (funcționa corect)
+    // LOGIN
     // ============================================================
     btnLogin.addEventListener('click', () => {
         const email = emailInput.value;
         const password = passwordInput.value;
         if (!email || !password) return alert("Introdu email și parolă!");
-        // La login, NU salvăm stats locale, pentru că loadPersonalStatsFromCloud
-        // va suprascrie cu datele din cloud (dacă există)
         signInWithEmailAndPassword(auth, email, password)
             .catch((error) => alert("Eroare logare: Verifică datele."));
     });
 
     // ============================================================
-    // ✅ LOGOUT - resetează stats-urile locale la 0 (device curat)
+    // LOGOUT - resetează stats-urile locale la 0
     // ============================================================
     btnLogout.addEventListener('click', () => {
         signOut(auth).then(() => {
             window.currentUserDisplayName = "Anonim";
-            // ✅ RESETĂM stats-urile locale la 0 și ștergem localStorage
             resetGameStats();
             updateNameUI(null);
             if (window.updateLeaderboardUI) window.updateLeaderboardUI();
@@ -954,9 +988,6 @@
         });
     });
 
-    // ============================================================
-    // onAuthStateChanged - la login încarcă din cloud, la logout nu face nimic
-    // ============================================================
     onAuthStateChanged(auth, (user) => {
         if (user) {
             loggedOutDiv.classList.add('hidden');
@@ -1006,7 +1037,7 @@
     window.sndStalingradBgm.volume = 0.8;
 
     // ============================================================
-    // ✅ gameStats - inițializare corectă (o singură dată)
+    // ✅ gameStats - inițializare corectă (include clickerScore)
     // ============================================================
     if (!window.gameStats) {
         window.gameStats = {
@@ -1017,8 +1048,10 @@
             tetrisScore: 0,
             tetrisOriginalScore: 0,
             tetrisBerlinScore: 0,
+            clickerScore: 0,
+            clicker: { clickValue: 1, upgradeClickLevel: 0, fuel: 0, generators: 0, leninBustOwned: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false, revolutionMultiplier: 1, revolutionCount: 0 },
             hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
-            achievements: { astroHetesUnlocked: false },
+            achievements: { astroHetesUnlocked: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false },
             spaceShooter: {
                 maxScore: 0,
                 totalBoykissersDefeated: 0,
@@ -1048,8 +1081,69 @@
     }
 
     // ============================================================
-    // ✅ Încarcă din localStorage (cu merge) - dar ATENȚIE: acum
-    //    la logout se șterge localStorage, deci nu mai rămân date vechi.
+    // ✅ MODUL CLICKER - normalizare statistici (upgrade-urile se țin pe cont)
+    // ============================================================
+    window.normalizeClickerStats = function(stats) {
+        if (!stats || typeof stats !== 'object') return stats;
+        const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+        const c = (stats.clicker && typeof stats.clicker === 'object') ? stats.clicker : {};
+        if (!stats.achievements || typeof stats.achievements !== 'object') stats.achievements = {};
+        const a = stats.achievements;
+
+        stats.clickerScore = Math.max(0, num(stats.clickerScore, 0));
+        c.upgradeClickLevel = Math.max(0, Math.floor(num(c.upgradeClickLevel, 0)));
+        c.clickValue = Math.max(1 + c.upgradeClickLevel, num(c.clickValue, 1));
+        c.fuel = Math.max(0, Math.floor(num(c.fuel, 0)));
+        c.generators = Math.max(0, Math.floor(num(c.generators, 0)));
+        c.leninBustOwned = !!c.leninBustOwned;
+
+        // ☭ revoluții: numărul se ține în două locuri (clicker + clickerStats), le sincronizăm
+        const cst = (stats.clickerStats && typeof stats.clickerStats === 'object') ? stats.clickerStats : null;
+        const revs = Math.max(0, Math.floor(num(c.revolutionCount, 0)), cst ? Math.floor(num(cst.revolutions, 0)) : 0);
+        c.revolutionCount = revs;
+        if (cst) cst.revolutions = revs;
+        c.revolutionMultiplier = revs > 0 ? 2 * revs : 1;   // liniar: ×2, ×4, ×6 ...
+        if (revs > 0) { c.revolutionUnlocked = true; }
+
+        // melodiile cumpărate (dacă există): fără duplicate, mereu cu melodia gratuită
+        if (Array.isArray(c.ownedTracks)) {
+            let owned = c.ownedTracks.filter(x => typeof x === 'string');
+            owned = owned.filter((x, i) => owned.indexOf(x) === i);
+            if (!owned.includes('red-army')) owned.unshift('red-army');
+            c.ownedTracks = owned;
+        }
+
+        // flag-urile de achievement sunt oglindite între stats.achievements și stats.clicker
+        ['boykisserBolshevikUnlocked', 'leninUnlocked', 'leninBustUnlocked', 'revolutionUnlocked'].forEach(k => {
+            const v = !!(c[k] || a[k]);
+            c[k] = v;
+            a[k] = v;
+        });
+
+        stats.clicker = c;
+        return stats;
+    };
+
+    // ☭ Scorul total al Clicker-ului: scorul curent + ce s-a "consumat" prin revoluții
+    // (altfel scorul din leaderboard ar scădea după fiecare revoluție)
+    window.getClickerTotalScore = function(stats) {
+        if (!stats) return 0;
+        const revs = Math.max(
+            (stats.clicker && stats.clicker.revolutionCount) || 0,
+            (stats.clickerStats && stats.clickerStats.revolutions) || 0
+        );
+        return (stats.clickerScore || 0) + window.clickerRevolutionScoreSpent(revs);
+    };
+
+    // scorul total "consumat" de primele n revoluții: 150000, 350000, 550000, ...
+    // = 150000*n + 100000*n*(n-1)
+    window.clickerRevolutionScoreSpent = function(n) {
+        n = Math.max(0, Math.floor(n || 0));
+        return 150000 * n + 100000 * n * (n - 1);
+    };
+
+    // ============================================================
+    // Încarcă din localStorage
     // ============================================================
     if (localStorage.getItem('catalin_game_stats')) {
         try {
@@ -1059,7 +1153,6 @@
             } else {
                 window.gameStats = Object.assign(window.gameStats, parsed);
             }
-            // Normalizare shooter
             window.gameStats.hideAndSeek = Object.assign({ hiderWins: 0, bossKills: 0, seekerVictims: 0 }, window.gameStats.hideAndSeek || {});
             window.gameStats.achievements = Object.assign({ astroHetesUnlocked: false }, window.gameStats.achievements || {});
             window.gameStats.shooter = Object.assign({
@@ -1081,8 +1174,14 @@
             }
             window.gameStats.shooter.astroHetes = Object.assign({ kills: 0, completions: { easy: 0, medium: 0, hard: 0, soviet: 0 } }, window.gameStats.shooter.astroHetes || {});
             window.gameStats.shooter.astroHetes.completions = Object.assign({ easy: 0, medium: 0, hard: 0, soviet: 0 }, window.gameStats.shooter.astroHetes.completions || {});
+            // ✅ Asigură clickerScore
+            if (typeof window.gameStats.clickerScore !== 'number') {
+                window.gameStats.clickerScore = window.gameStats.clickerScore || 0;
+            }
         } catch (e) { console.error("Eroare parse localStorage", e); }
     }
+
+    window.normalizeClickerStats(window.gameStats);
 
     let currentLeaderboardTab = 'personal';
 
@@ -1149,7 +1248,6 @@
 
         let html = '';
 
-        // Astro Hetes Achievement
         const astroUnlocked = window.gameStats.achievements?.astroHetesUnlocked;
         if (astroUnlocked) {
             html += `
@@ -1296,6 +1394,73 @@
             }
         }
 
+        // ===== MODUL CLICKER =====
+        if (typeof window.normalizeClickerStats === 'function') window.normalizeClickerStats(window.gameStats);
+        const ckAch = window.gameStats.achievements || {};
+
+        const unlockedCard = (img, name, descs) => `
+            <div class="achievement-card">
+                <img src="${img}" alt="">
+                <div class="achievement-info">
+                    <div class="achievement-name">${name}</div>
+                    ${descs.map(d => `<div class="achievement-desc">${d}</div>`).join('')}
+                    <div class="achievement-lock" style="color:#2ecc71;">✅ Deblocat</div>
+                </div>
+            </div>
+        `;
+        const lockedCard = (name, desc) => `
+            <div class="achievement-card locked">
+                <div style="width:60px;height:60px;display:flex;align-items:center;justify-content:center;font-size:28px;">🔒</div>
+                <div class="achievement-info">
+                    <div class="achievement-name">${name}</div>
+                    <div class="achievement-desc">${desc}</div>
+                    <div class="achievement-lock">Blocat</div>
+                </div>
+            </div>
+        `;
+
+        // Boykisser Bolșevic (15000 scor la Modul Clicker)
+        if (ckAch.boykisserBolshevikUnlocked) {
+            html += unlockedCard(
+                'Mascota revolucionaria bajo la nieve.png',
+                'Victoria Bolsevismului - Armata Boykisser',
+                ['Trebuie sa il gasesti la Modul Clicker', 'Good boy dyadya :3']
+            );
+        } else {
+            html += lockedCard('Victoria Bolsevismului - Armata Boykisser', 'Trebuie sa il gasesti la Modul Clicker');
+        }
+
+        // Vladimir Ilici Lenin (50000 scor la Modul Clicker)
+        if (ckAch.leninUnlocked) {
+            html += unlockedCard(
+                'lenin-achivement-clicker.jpg',
+                'Lenin traieste!',
+                ['Modul Clicker', 'Good boy dyadya :3']
+            );
+        } else {
+            html += lockedCard('Lenin traieste!', 'Modul Clicker');
+        }
+
+        // Bustul Ultra Lenin International - SECRET (apare doar după ce e deblocat)
+        if (ckAch.leninBustUnlocked) {
+            html += unlockedCard(
+                'ultra-lenin.png',
+                'Bustul Ultra Lenin International',
+                ['Ai cumparat Bustul Lenin :3', 'Good boy dyadya :3']
+            );
+        }
+
+        // Revoluția Bolșevică (prima revoluție la Modul Clicker)
+        if (ckAch.revolutionUnlocked) {
+            html += unlockedCard(
+                'Lenin în Piața Revoluției, sub ninsori.png',
+                'Revoluția Bolșevică',
+                ['Fă o revoluție la Modul Clicker', 'Good boy dyadya :3']
+            );
+        } else {
+            html += lockedCard('Revoluția Bolșevică', 'Fă o revoluție la Modul Clicker');
+        }
+
         list.innerHTML = html;
     };
     window.updateAchievementsUI();
@@ -1316,6 +1481,10 @@
     window.mergeAchievements = function(s) {
         const m = window.gameStats.achievements;
         if (s.astroHetesUnlocked) m.astroHetesUnlocked = true;
+        if (s.boykisserBolshevikUnlocked) m.boykisserBolshevikUnlocked = true;
+        if (s.leninUnlocked) m.leninUnlocked = true;
+        if (s.leninBustUnlocked) m.leninBustUnlocked = true;
+        if (s.revolutionUnlocked) m.revolutionUnlocked = true;
     };
 
     window.unlockAstroAchievement = function() {
@@ -1331,7 +1500,7 @@
 
     window.switchLeaderboardTab = function(tab) {
         currentLeaderboardTab = tab;
-        ['general', 'clasic', 'aura', 'tetris', 'ascuns', 'shooter', 'spatial', 'gulag', 'personal'].forEach(t => {
+        ['general', 'clasic', 'aura', 'tetris', 'ascuns', 'shooter', 'spatial', 'gulag', 'clicker', 'personal'].forEach(t => {
             const el = document.getElementById('tab-' + t);
             if (el) el.classList.toggle('active', t === tab);
         });
@@ -1343,6 +1512,9 @@
         if (currentLeaderboardTab === 'personal') {
             let tOrig = window.gameStats.tetrisOriginalScore || 0;
             let tBerl = window.gameStats.tetrisBerlinScore || 0;
+            let cScore = window.gameStats.clickerScore || 0;
+            let cRevs = Math.max((window.gameStats.clicker && window.gameStats.clicker.revolutionCount) || 0, (window.gameStats.clickerStats && window.gameStats.clickerStats.revolutions) || 0);
+            let cMult = Math.max(1, (window.gameStats.clicker && window.gameStats.clicker.revolutionMultiplier) || 1);
             let hs = window.gameStats.hideAndSeek || {};
             let sh = window.gameStats.shooter || {};
             let shSurv = sh.survival || { kills: sh.kills || 0, wins: sh.wins || 0, completions: 0 };
@@ -1365,7 +1537,9 @@
                         • Greu: ${window.gameStats.classicCompletions.hard || 0}<br>
                         • <span style="color:#ff3333">Sovietic: ${window.gameStats.classicCompletions.soviet || 0}</span><br>
                         • <span style="color:#9b59b6">Tetris Original: ${tOrig}</span><br>
-                        • <span style="color:#e74c3c">Tetris Berlin: ${tBerl}</span>
+                        • <span style="color:#e74c3c">Tetris Berlin: ${tBerl}</span><br>
+                        • <span style="color:#ffaa00">Clicker Score: ${cScore}</span><br>
+                        • <span style="color:#ff4444">☭ Revoluții: ${cRevs}</span> <span style="color:#ff9999">(×${cMult})</span>
                     </div>
                     <div>
                         <strong>Aura, Gulag & Hide & Seek:</strong><br>
@@ -1431,6 +1605,12 @@
             sortedList.sort((a, b) => (b.tetrisOriginalScore + b.tetrisBerlinScore) - (a.tetrisOriginalScore + a.tetrisBerlinScore));
             sortedList.forEach((player, index) => {
                 htmlStr += `<div class="global-item" style="font-size:10px;"><span>#${index + 1} <strong>${player.name}</strong></span><span>Original: <strong style="color:#9b59b6">${player.tetrisOriginalScore || 0}</strong> | Berlin: <strong style="color:#e74c3c">${player.tetrisBerlinScore || 0}</strong></span></div>`;
+            });
+        } else if (currentLeaderboardTab === 'clicker') {
+            // ✅ TAB NOU: Clicker
+            sortedList.sort((a, b) => ((b.clickerRevolutions || 0) - (a.clickerRevolutions || 0)) || ((b.clickerScore || 0) - (a.clickerScore || 0)));
+            sortedList.forEach((player, index) => {
+                htmlStr += `<div class="global-item" style="font-size:10px;"><span>#${index + 1} <strong>${player.name}</strong></span><span><span style="color:#ff4444">☭ Revoluții: <strong>${player.clickerRevolutions || 0}</strong></span> (×${player.clickerMultiplier || 1}) | Scor: <strong style="color:#ffaa00">${player.clickerScore || 0}</strong></span></div>`;
             });
         } else if (currentLeaderboardTab === 'ascuns') {
             sortedList.sort((a, b) => b.ascunsWins - a.ascunsWins);
