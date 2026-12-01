@@ -44,7 +44,6 @@
     }
 
     function initMusicAudio() {
-        // recreăm audio-ul dacă melodia salvată diferă de cea încărcată
         if (musicAudio && musicLoadedId === currentTrackId) {
             musicAudio.volume = masterVolume;
             return;
@@ -64,7 +63,7 @@
     function buyTrack(trackId) {
         const track = TRACKS.find(t => t.id === trackId);
         if (!track) return;
-        if (ownedTracks.includes(trackId)) {      // deja cumpărată -> doar o activăm
+        if (ownedTracks.includes(trackId)) {
             changeTrack(trackId);
             saveScore();
             renderMusicList();
@@ -73,9 +72,9 @@
         }
         if (clickerScore < track.cost) return;
         clickerScore -= track.cost;
-        ownedTracks.push(trackId);                // se ține minte (salvat pe cont)
+        ownedTracks.push(trackId);
         playClick();
-        changeTrack(trackId);                     // o și pornim imediat
+        changeTrack(trackId);
         saveScore();
         renderMusicList();
         updateClickerUI();
@@ -112,6 +111,9 @@
         try { sndInternationale.currentTime = 0; sndInternationale.play().catch(() => {}); } catch(e) {}
         updateClickerMusic(true);
     }
+    function stopInternationale() {
+        try { sndInternationale.pause(); sndInternationale.currentTime = 0; } catch(e) {}
+    }
 
     // ==================== STARE ====================
     let clickerScore = 0;
@@ -120,30 +122,48 @@
     let bgIndex = 1;
     let leninBustOwned = false;
     let leninBustOnScreen = false;
-    let revolutionUnlocked = false;      // achievement-ul Revoluției
-    let revolutionConfirmUntil = 0;      // confirmare dublă pe butonul de revoluție
-    let cpsClicks = [];                  // pentru statistica "clickuri / secundă"
+    let revolutionUnlocked = false;
+    let revolutionConfirmUntil = 0;
+    let cpsClicks = [];
 
-    // praguri de bază; la fiecare revoluție se adaugă +20000 la pragul fiecărui personaj
-    const CHAR_STEP_PER_REVOLUTION = 20000;
-    const FATPUYA_BASE_SCORE = 5000;
-    const BOLSHEVIK_BASE_SCORE = 15000;
-    const LENIN_BASE_SCORE = 50000;
-    const CAPITALISM_BASE_SCORE = 70000;
+    // ==================== PRAGURI PERSONAJE ====================
+    // Praguri de bază la 0 revoluții
+    const PROLETAR_BASE_SCORE   = 5000;
+    const COMMUNIST_BASE_SCORE  = 20000;
+    const EPIKPUYA_BASE_SCORE   = 50000;
+    const BOLSHEVIK_BASE_SCORE  = 85000;
+    const LENIN_BASE_SCORE      = 150000;
+    const STALIN_BASE_SCORE     = 250000;
 
-    // revoluția: prima la 150000, apoi +200000 de fiecare dată (150k, 350k, 550k, ...)
-    const REVOLUTION_BASE_SCORE = 150000;
-    const REVOLUTION_SCORE_STEP = 200000;
+    // Offset per personaj după revoluție (liniar, crescător cu rangul)
+    // rank 1 = 20k, rank 2 = 30k, rank 3 = 40k, rank 4 = 50k, rank 5 = 70k, rank 6 = 100k
+    const CHAR_OFFSET_PER_REV = [0, 20000, 30000, 40000, 50000, 70000, 100000];
 
-    function charOffset() { return revolutionCount * CHAR_STEP_PER_REVOLUTION; }
-    function getFatPuyaScore() { return FATPUYA_BASE_SCORE + charOffset(); }
-    function getBolshevikScore() { return BOLSHEVIK_BASE_SCORE + charOffset(); }
-    function getLeninScore() { return LENIN_BASE_SCORE + charOffset(); }
-    function getCapitalismScore() { return CAPITALISM_BASE_SCORE + charOffset(); }
-    function getRevolutionScore() { return REVOLUTION_BASE_SCORE + REVOLUTION_SCORE_STEP * revolutionCount; }
+    function charOffset(rank) {
+        return CHAR_OFFSET_PER_REV[rank] * revolutionCount;
+    }
 
-    // multiplicator liniar: 0 revoluții = ×1, apoi ×2, ×4, ×6, ×8 ... (+2 la fiecare revoluție)
-    function multiplierForRevolutions(n) { return n > 0 ? 2 * n : 1; }
+    function getProletarScore()   { return PROLETAR_BASE_SCORE  + charOffset(1); }
+    function getCommunistScore()  { return COMMUNIST_BASE_SCORE + charOffset(2); }
+    function getEpikPuyaScore()   { return EPIKPUYA_BASE_SCORE  + charOffset(3); }
+    function getBolshevikScore()  { return BOLSHEVIK_BASE_SCORE + charOffset(4); }
+    function getLeninScore()      { return LENIN_BASE_SCORE     + charOffset(5); }
+    function getStalinScore()     { return STALIN_BASE_SCORE    + charOffset(6); }
+
+    // Prag "capitalism" — doar pentru fundal, nu mai e personaj
+    function getCapitalismScore() { return getStalinScore() + 50000; }
+
+    // ==================== PRAG REVOLUȚIE ====================
+    const REVOLUTION_BASE_SCORE = 350000;
+    const REVOLUTION_SCORE_STEP = 250000;
+    const MAX_REVOLUTIONS = 69;
+
+    function getRevolutionScore() {
+        return REVOLUTION_BASE_SCORE + REVOLUTION_SCORE_STEP * revolutionCount;
+    }
+
+    // Multiplicator liniar blând: ×1, ×1.5, ×2, ×2.5...
+    function multiplierForRevolutions(n) { return 1 + n * 0.5; }
 
     const BUST_COST = 30000;
     const BUST_BOOST_MULT = 2;
@@ -158,6 +178,7 @@
     let boykisserBolshevikUnlocked = false;
     let leninUnlocked = false;
     let leninBustUnlocked = false;
+    let stalinUnlocked = false;
 
     let vodkaActive = false;
     let vodkaEndTime = 0;
@@ -185,20 +206,19 @@
         puyaCaught: 0,
         fuelUsed: 0,
         totalClicks: 0,
-        playTime: 0,            // ms
+        playTime: 0,
         revolutions: 0,
         totalScoreEarned: 0,
-        // ----- statistici noi -----
-        dolariClicked: 0,       // bancnote capitaliste atinse
+        dolariClicked: 0,
         upgradesBought: 0,
         vodkaUsed: 0,
         bustBoosts: 0,
         plansCompleted: 0,
-        generatorScore: 0,      // scor produs de generator
-        highestScore: 0,        // cel mai mare scor atins într-o rundă
-        bestClickValue: 0,      // cea mai mare valoare dintr-un click
-        bestCPS: 0,             // cele mai multe clickuri într-o secundă
-        fastestRevolutionMs: 0, // cea mai rapidă revoluție (timp jucat)
+        generatorScore: 0,
+        highestScore: 0,
+        bestClickValue: 0,
+        bestCPS: 0,
+        fastestRevolutionMs: 0,
         lastRevolutionPlayTime: 0
     };
     let stats = Object.assign({}, STAT_DEFAULTS);
@@ -208,7 +228,7 @@
     let planActive = false;
     let planCompleted = false;
     let planScoreAtStart = 0;
-    const PLAN_DURATION = 5 * 60 * 1000; // 5 minute
+    const PLAN_DURATION = 5 * 60 * 1000;
     const PLAN_REWARD = 5000;
     let planRewardClaimed = false;
 
@@ -235,11 +255,14 @@
         bg1: 'clicker-1.jpeg',
         bg2: 'clicker-2.jpeg',
         puya: 'puya.png',
-        fatpuya: 'fatpuya.png',
+        proletar: 'proletar-puya.png',
+        communist: 'communist-puya.png',
+        epikpuya: 'cool-puya.png',
         bolshevik: 'bolshevik-boykisser.png',
         dolari: 'bani-dolaresi.png',
         vodka: 'vodka.png',
         lenin: 'lenin.png',
+        stalin: 'stalin.png',
         leninBust: 'lenin-bust.png',
         generator: 'generator.png'
     };
@@ -262,6 +285,7 @@
                 boykisserBolshevikUnlocked: false,
                 leninUnlocked: false,
                 leninBustUnlocked: false,
+                stalinUnlocked: false,
                 revolutionUnlocked: false,
                 revolutionMultiplier: 1,
                 revolutionCount: 0,
@@ -293,12 +317,12 @@
         boykisserBolshevikUnlocked = !!cs.boykisserBolshevikUnlocked;
         leninUnlocked = !!cs.leninUnlocked;
         leninBustUnlocked = !!cs.leninBustUnlocked;
+        stalinUnlocked = !!cs.stalinUnlocked;
         const st = ensureStatsObject();
         revolutionCount = Math.max(cs.revolutionCount || 0, st.revolutions || 0);
         revolutionMultiplier = multiplierForRevolutions(revolutionCount);
         revolutionUnlocked = !!cs.revolutionUnlocked || !!(window.gameStats.achievements && window.gameStats.achievements.revolutionUnlocked) || revolutionCount > 0;
 
-        // melodii cumpărate: curățăm lista, fără duplicate, mereu cu melodia gratis
         const validIds = TRACKS.map(t => t.id);
         let owned = Array.isArray(cs.ownedTracks) ? cs.ownedTracks.filter(id => validIds.includes(id)) : [];
         owned = owned.filter((id, i) => owned.indexOf(id) === i);
@@ -326,6 +350,7 @@
         cs.boykisserBolshevikUnlocked = boykisserBolshevikUnlocked;
         cs.leninUnlocked = leninUnlocked;
         cs.leninBustUnlocked = leninBustUnlocked;
+        cs.stalinUnlocked = stalinUnlocked;
         cs.revolutionMultiplier = revolutionMultiplier;
         cs.revolutionCount = revolutionCount;
         cs.revolutionUnlocked = revolutionUnlocked;
@@ -345,32 +370,44 @@
 
     // ==================== HELPERS ====================
     function getCharacterType() {
+        if (clickerScore >= getStalinScore()) return 'stalin';
         if (clickerScore >= getLeninScore()) return 'lenin';
         if (clickerScore >= getBolshevikScore()) return 'bolshevik';
-        if (clickerScore >= getFatPuyaScore()) return 'fatpuya';
+        if (clickerScore >= getEpikPuyaScore()) return 'epikpuya';
+        if (clickerScore >= getCommunistScore()) return 'communist';
+        if (clickerScore >= getProletarScore()) return 'proletar';
         return 'puya';
     }
 
     function getCharacterName() {
         const t = getCharacterType();
+        if (t === 'stalin') return 'Iosif Vissarionovici Stalin';
         if (t === 'lenin') return 'Vladimir Ilici Lenin';
         if (t === 'bolshevik') return 'Boykisser Bolșevic';
-        if (t === 'fatpuya') return 'Fat Puya';
+        if (t === 'epikpuya') return 'Epik Puya';
+        if (t === 'communist') return 'Puya Comunist';
+        if (t === 'proletar') return 'Puya Proletar';
         return 'Puya';
     }
 
     function getCharacterMultiplier() {
         const t = getCharacterType();
-        if (t === 'lenin') return 7;
-        if (t === 'bolshevik') return 4;
-        if (t === 'fatpuya') return 2;
+        if (t === 'stalin') return 13;
+        if (t === 'lenin') return 9;
+        if (t === 'bolshevik') return 6;
+        if (t === 'epikpuya') return 4;
+        if (t === 'communist') return 3;
+        if (t === 'proletar') return 2;
         return 1;
     }
 
     function getCharacterRank() {
-        if (clickerScore >= getLeninScore()) return 3;
-        if (clickerScore >= getBolshevikScore()) return 2;
-        if (clickerScore >= getFatPuyaScore()) return 1;
+        if (clickerScore >= getStalinScore()) return 6;
+        if (clickerScore >= getLeninScore()) return 5;
+        if (clickerScore >= getBolshevikScore()) return 4;
+        if (clickerScore >= getEpikPuyaScore()) return 3;
+        if (clickerScore >= getCommunistScore()) return 2;
+        if (clickerScore >= getProletarScore()) return 1;
         return 0;
     }
 
@@ -409,8 +446,12 @@
     function trackCharacterChange() {
         const r = getCharacterRank();
         if (r !== lastCharRank) {
-            if (lastCharRank < 2 && r >= 2 && boykisserBolshevikUnlocked) playInternationale();
-            if (lastCharRank < 3 && r >= 3 && leninUnlocked) startLeninCutscene(false);
+            // Internaționala la Boykisser DOAR în prima rundă (revolutionCount === 0)
+            if (lastCharRank < 4 && r >= 4 && boykisserBolshevikUnlocked && revolutionCount === 0) playInternationale();
+            // Cutscene Lenin — o singură dată (la deblocare)
+            if (lastCharRank < 5 && r >= 5 && leninUnlocked) startCharacterCutscene('lenin', false);
+            // Cutscene Stalin — o singură dată (la deblocare)
+            if (lastCharRank < 6 && r >= 6 && stalinUnlocked) startCharacterCutscene('stalin', false);
             lastCharRank = r;
         }
     }
@@ -477,7 +518,7 @@
         boykisserBolshevikUnlocked = true;
         if (!window.gameStats.achievements) window.gameStats.achievements = {};
         window.gameStats.achievements.boykisserBolshevikUnlocked = true;
-        playInternationale();
+        if (revolutionCount === 0) playInternationale();
         showAchievement(
             'Victoria Bolsevismului - Armata Boykisser',
             'Trebuie să îl găsești la Modul Clicker. Good boy dyadya :3',
@@ -493,7 +534,16 @@
         if (!window.gameStats.achievements) window.gameStats.achievements = {};
         window.gameStats.achievements.leninUnlocked = true;
         saveScore();
-        startLeninCutscene(true);
+        startCharacterCutscene('lenin', true);
+    }
+
+    function triggerStalinAchievement() {
+        if (stalinUnlocked) return;
+        stalinUnlocked = true;
+        if (!window.gameStats.achievements) window.gameStats.achievements = {};
+        window.gameStats.achievements.stalinUnlocked = true;
+        saveScore();
+        startCharacterCutscene('stalin', true);
     }
 
     function triggerLeninBustAchievement() {
@@ -516,7 +566,6 @@
         revolutionUnlocked = true;
         if (!window.gameStats.achievements) window.gameStats.achievements = {};
         window.gameStats.achievements.revolutionUnlocked = true;
-        // Internaționala rulează deja din scena revoluției, nu o repornim
         showAchievement(
             'Revoluția Bolșevică',
             'Fă o revoluție la Modul Clicker. Good boy dyadya :3',
@@ -526,20 +575,39 @@
         saveScore();
     }
 
-    // ==================== CUTSCENE VIDEO ====================
-    function startLeninCutscene(firstTime) {
+    // ==================== CUTSCENE VIDEO (generic) ====================
+    function startCharacterCutscene(character, firstTime) {
         if (cutsceneActive) return;
+
+        // Oprim Internaționala imediat ce începe cutscene-ul
+        stopInternationale();
         cutsceneActive = true;
         updateClickerMusic(true);
-        cutscenePendingAchievement = firstTime ? {
-            name: 'Lenin traieste!',
-            sub: 'Modul Clicker. Good boy dyadya :3',
-            img: 'lenin-achivement-clicker.jpg'
-        } : null;
+
+        let videoSrc, ach;
+        if (character === 'lenin') {
+            videoSrc = 'lenin-clicker.mp4';
+            ach = firstTime ? {
+                name: 'Lenin traieste!',
+                sub: 'Modul Clicker. Good boy dyadya :3',
+                img: 'lenin-achivement-clicker.jpg'
+            } : null;
+        } else if (character === 'stalin') {
+            videoSrc = 'stalin-clicker.mp4';
+            ach = firstTime ? {
+                name: 'Sigma Mogger Stalin',
+                sub: 'Horoso dyadya acuma la munca pentru Stalin si Patrie!',
+                img: 'stalin-achivement-clicker.jpg'
+            } : null;
+        } else {
+            return;
+        }
+
+        cutscenePendingAchievement = ach;
 
         const vid = document.createElement('video');
         cutsceneVideo = vid;
-        vid.src = 'lenin-clicker.mp4';
+        vid.src = videoSrc;
         vid.style.cssText = `
             position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
             background: black; z-index: 999999; object-fit: contain;
@@ -549,7 +617,6 @@
         vid.controls = false;
         document.body.appendChild(vid);
 
-        // prima oară nu există skip; la următoarele apari butonul trebuie apăsat de 3 ori
         if (!firstTime) {
             const SKIP_PRESSES_NEEDED = 3;
             let skipPresses = 0;
@@ -566,7 +633,7 @@
                 e.stopPropagation();
                 skipPresses++;
                 if (skipPresses >= SKIP_PRESSES_NEEDED) {
-                    endLeninCutscene();
+                    endCharacterCutscene();
                 } else {
                     skipBtn.innerText = skipLabel();
                 }
@@ -577,18 +644,18 @@
 
         let started = false;
         vid.addEventListener('playing', () => { started = true; });
-        vid.addEventListener('ended', () => endLeninCutscene());
-        vid.addEventListener('error', () => endLeninCutscene());
+        vid.addEventListener('ended', () => endCharacterCutscene());
+        vid.addEventListener('error', () => endCharacterCutscene());
         setTimeout(() => {
-            if (cutsceneActive && cutsceneVideo === vid && !started) endLeninCutscene();
+            if (cutsceneActive && cutsceneVideo === vid && !started) endCharacterCutscene();
         }, 10000);
 
         vid.play().catch(() => {
-            endLeninCutscene();
+            endCharacterCutscene();
         });
     }
 
-    function endLeninCutscene() {
+    function endCharacterCutscene() {
         if (!cutsceneActive) return;
         cutsceneActive = false;
         updateClickerMusic(true);
@@ -606,17 +673,24 @@
         }
     }
 
+    // Păstrăm numele vechi ca alias (pentru compatibilitate)
+    const startLeninCutscene = (firstTime) => startCharacterCutscene('lenin', firstTime);
+    const endLeninCutscene = endCharacterCutscene;
+
     // ==================== REVOLUTIE ====================
     function canRevolt() {
+        if (revolutionCount >= 70) return false;
         return clickerScore >= getRevolutionScore() && !revoltSceneActive && !cutsceneActive;
     }
 
-    // nu mai pornește singură: doar jucătorul o pornește din buton
     function checkRevolution() { /* intenționat gol */ }
 
-    // prima apăsare cere confirmare (4 secunde), a doua pornește revoluția
     function requestRevolution() {
         if (!canRevolt()) return;
+        if (revolutionCount >= 70) {
+            updateClickerUI();
+            return;
+        }
         const now = performance.now();
         if (now > revolutionConfirmUntil) {
             revolutionConfirmUntil = now + 4000;
@@ -634,15 +708,14 @@
 
     function startRevolution() {
         if (revoltSceneActive) return;
+        if (revolutionCount >= 70) return;
+
         revoltSceneActive = true;
         revoltSceneTime = performance.now();
         revoltSceneStage = 0;
         revolutionConfirmUntil = 0;
 
-        // oprim muzica de fundal
         if (musicAudio) try { musicAudio.pause(); } catch(e) {}
-
-        // redăm Internaționala
         playInternationale();
         updateClickerUI();
     }
@@ -651,31 +724,35 @@
         if (!revoltSceneActive) return;
         revoltSceneActive = false;
 
-        // statistică: cea mai rapidă revoluție (timp efectiv jucat între două revoluții)
         const runTime = stats.playTime - stats.lastRevolutionPlayTime;
         if (runTime > 0 && (stats.fastestRevolutionMs === 0 || runTime < stats.fastestRevolutionMs)) {
             stats.fastestRevolutionMs = Math.floor(runTime);
         }
         stats.lastRevolutionPlayTime = stats.playTime;
 
-        // resetăm scorul, dublăm multiplicatorul
         clickerScore = 0;
         revolutionCount++;
         revolutionMultiplier = multiplierForRevolutions(revolutionCount);
         stats.revolutions = revolutionCount;
 
-        // după reset ne întoarcem la Puya și la fundalul normal
         bgIndex = 1;
         lastCharRank = getCharacterRank();
         fallingItems = [];
         particles = [];
 
-        // resetăm planul cincinal
         planActive = false;
         planCompleted = false;
         planRewardClaimed = false;
 
-        triggerRevolutionAchievement();   // doar prima dată
+        triggerRevolutionAchievement();
+
+        if (revolutionCount >= 70) {
+            showAchievement(
+                'Sfârșitul unei Ere — URSS (1922–1991)',
+                'Ai făcut 70 de revoluții. Uniunea Sovietică s-a destrămat. Mulțumim, tovarășe!',
+                'lenin.png'
+            );
+        }
 
         saveScore();
         updateClickerMusic(true);
@@ -686,19 +763,17 @@
         if (!revoltSceneActive) return;
         const elapsed = now - revoltSceneTime;
 
-        // fazele revolutiei
         if (elapsed < 3000) {
-            revoltSceneStage = 0; // "Muncitorii se ridica!"
+            revoltSceneStage = 0;
         } else if (elapsed < 6000) {
-            revoltSceneStage = 1; // "Jos capitalismul!"
+            revoltSceneStage = 1;
         } else if (elapsed < 9000) {
-            revoltSceneStage = 2; // "Traiasca Lenin!"
+            revoltSceneStage = 2;
         } else if (elapsed >= 11000) {
             endRevolution();
         }
     }
 
-    // inele de stele care se rotesc pe un cerc ce se "respiră" (cerc <-> elipsă)
     const STAR_RINGS = [
         { n: 10, base: 95,  speed:  1.15, size: 13, phase: 0.0 },
         { n: 16, base: 170, speed: -0.85, size: 15, phase: 1.7 },
@@ -712,21 +787,17 @@
         const cx = canvas.width / 2;
         const cy = canvas.height / 2;
 
-        // fundal rosu
         const alpha = Math.min(0.85, elapsed / 1000);
         ctx.fillStyle = `rgba(180, 0, 0, ${alpha})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
         const fade = Math.min(1, elapsed / 800);
 
-        // stea mare, discretă, în spate
         ctx.globalAlpha = 0.12 * fade;
         ctx.fillStyle = '#ffdd00';
         drawStar(cx, cy, 5, 200 + Math.sin(t * 1.5) * 25, 85, t * 0.4);
 
-        // stelele pe cercuri care variază
         STAR_RINGS.forEach((ring, ri) => {
-            // raza X și raza Y se schimbă în timp -> cercul devine elipsă și revine
             const rx = ring.base * (1 + 0.30 * Math.sin(t * 1.2 + ring.phase));
             const ry = ring.base * (1 + 0.30 * Math.cos(t * 0.9 + ring.phase * 1.7));
             const spin = t * ring.speed;
@@ -737,12 +808,11 @@
                 const sz = ring.size * (0.8 + 0.3 * Math.sin(t * 3 + i + ri));
                 ctx.globalAlpha = fade;
                 ctx.fillStyle = (i % 2 === 0) ? '#ffdd00' : '#ffaa00';
-                drawStar(x, y, 5, sz, sz / 2.2, a * 2 + t);   // fiecare stea se și rotește
+                drawStar(x, y, 5, sz, sz / 2.2, a * 2 + t);
             }
         });
         ctx.globalAlpha = 1;
 
-        // text
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 48px Segoe UI';
         ctx.textAlign = 'center';
@@ -759,7 +829,6 @@
         ctx.fillStyle = '#ffdd00';
         ctx.fillText('REVOLUȚIA BOLȘEVICĂ', cx, cy + 30);
 
-        // progres
         const progress = Math.min(1, elapsed / 11000);
         ctx.shadowBlur = 0;
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
@@ -834,7 +903,6 @@
     function handleClickerClick(mx, my) {
         if (cutsceneActive || revoltSceneActive) return;
 
-        // 0. butonul de revoluție (apare pe canvas când scorul e suficient)
         if (canRevolt()) {
             const rb = getRevolutionButtonRect();
             if (mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
@@ -849,7 +917,6 @@
         while (cpsClicks.length && nowC - cpsClicks[0] > 1000) cpsClicks.shift();
         if (cpsClicks.length > stats.bestCPS) stats.bestCPS = cpsClicks.length;
 
-        // 1. personaj
         let cs = CHARACTER.size;
         if (mx >= CHARACTER.x && mx <= CHARACTER.x + cs && my >= CHARACTER.y && my <= CHARACTER.y + cs) {
             let add = getCharacterClickValue();
@@ -857,14 +924,13 @@
             addScore(add);
             playClick();
             let charType = getCharacterType();
-            spawnParticle(CHARACTER.x + cs/2, CHARACTER.y + cs/2, 'star', charType === 'lenin' ? 14 : 8);
-            if (charType === 'lenin') spawnParticle(CHARACTER.x + cs/2, CHARACTER.y + cs/2, 'heart', 6);
+            spawnParticle(CHARACTER.x + cs/2, CHARACTER.y + cs/2, 'star', (charType === 'lenin' || charType === 'stalin') ? 14 : 8);
+            if (charType === 'lenin' || charType === 'stalin') spawnParticle(CHARACTER.x + cs/2, CHARACTER.y + cs/2, 'heart', 6);
             checkMilestones();
             saveScore();
             return;
         }
 
-        // 2. falling
         for (let i = fallingItems.length - 1; i >= 0; i--) {
             let it = fallingItems[i];
             if (mx >= it.x && mx <= it.x + it.size && my >= it.y && my <= it.y + it.size) {
@@ -886,7 +952,6 @@
             }
         }
 
-        // 3. bust lenin
         if (leninBustOwned && leninBustOnScreen) {
             let b = getLeninBustRect();
             if (mx >= b.x && mx <= b.x + b.size && my >= b.y && my <= b.y + b.size) {
@@ -916,6 +981,9 @@
         }
         if (clickerScore >= getLeninScore() && !leninUnlocked) {
             triggerLeninAchievement();
+        }
+        if (clickerScore >= getStalinScore() && !stalinUnlocked) {
+            triggerStalinAchievement();
         }
         checkRevolution();
     }
@@ -961,21 +1029,18 @@
         scoreDisplay.innerText = `Score: ${Math.floor(clickerScore)}`;
         uiPanel.appendChild(scoreDisplay);
 
-        // revoluție info
         let revInfo = document.createElement('div');
         revInfo.id = 'ck-rev-info';
         revInfo.style.cssText = 'text-align: center; font-size: 10px; color: #ff6666; padding: 4px; background: #1a0505; border-radius: 4px; border: 1px solid #660000;';
         revInfo.innerText = `Revoluții: ${revolutionCount} | Multiplicator: ×${revolutionMultiplier}`;
         uiPanel.appendChild(revInfo);
 
-        // buton Revoluție (nu mai pornește instant, o pornești tu)
         let btnRev = document.createElement('button');
         btnRev.id = 'ck-btn-revolution';
         btnRev.style.cssText = 'background: linear-gradient(135deg, #8b0000, #cc0000); color:#ffdd00; border:2px solid #ffdd00; padding:10px 6px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:13px; text-shadow:1px 1px 0 #000; line-height:1.3;';
         btnRev.onclick = () => requestRevolution();
         uiPanel.appendChild(btnRev);
 
-        // ========== UPGRADE ==========
         let upSection = document.createElement('div');
         upSection.style.cssText = 'border-top: 1px solid #444; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;';
 
@@ -1038,7 +1103,6 @@
 
         uiPanel.appendChild(upSection);
 
-        // ========== ECONOMIE ==========
         let craftSection = document.createElement('div');
         craftSection.style.cssText = 'border-top: 1px solid #444; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;';
 
@@ -1084,7 +1148,6 @@
 
         uiPanel.appendChild(craftSection);
 
-        // ========== PLAN CINCINAL ==========
         let planSection = document.createElement('div');
         planSection.style.cssText = 'border-top: 1px solid #444; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;';
 
@@ -1117,7 +1180,6 @@
 
         uiPanel.appendChild(planSection);
 
-        // ========== STATISTICI ==========
         let statsSection = document.createElement('div');
         statsSection.style.cssText = 'border-top: 1px solid #444; padding-top: 8px;';
 
@@ -1138,7 +1200,6 @@
 
         uiPanel.appendChild(statsSection);
 
-        // ========== MUZICĂ ==========
         let musicSection = document.createElement('div');
         musicSection.style.cssText = 'border-top: 1px solid #444; padding-top: 8px;';
 
@@ -1156,7 +1217,6 @@
         musicContent.id = 'ck-music-content';
         musicContent.style.cssText = 'display: none; margin-top: 6px; padding: 8px; background: #111; border-radius: 4px;';
 
-        // volum
         let volLabel = document.createElement('div');
         volLabel.style.cssText = 'font-size: 10px; color: #aaa; margin-bottom: 4px;';
         volLabel.innerText = `Volum: ${Math.floor(masterVolume * 100)}%`;
@@ -1176,7 +1236,6 @@
         };
         musicContent.appendChild(volSlider);
 
-        // lista de melodii (se redesenează după fiecare cumpărare / schimbare)
         let musicList = document.createElement('div');
         musicList.id = 'ck-music-list';
         musicContent.appendChild(musicList);
@@ -1184,7 +1243,6 @@
         musicSection.appendChild(musicContent);
         uiPanel.appendChild(musicSection);
 
-        // ========== STATUS ==========
         let statusDiv = document.createElement('div');
         statusDiv.id = 'ck-status';
         statusDiv.style.cssText = 'font-size: 10px; color: #aaa; line-height: 1.5; border-top: 1px solid #444; padding-top: 6px;';
@@ -1235,7 +1293,7 @@
                 } else {
                     btn.innerText = 'REDĂ';
                     btn.style.background = '#2980b9';
-                    btn.onclick = () => buyTrack(track.id);   // deținută -> doar o activează
+                    btn.onclick = () => buyTrack(track.id);
                 }
             } else {
                 const canBuy = clickerScore >= track.cost;
@@ -1260,11 +1318,16 @@
 
         const b = (id) => document.getElementById(id);
 
-        // buton revoluție
         const rb = b('ck-btn-revolution');
         if (rb) {
             const nowR = performance.now();
-            if (revoltSceneActive) {
+            if (revolutionCount >= 70) {
+                rb.innerText = '☭ URSS A CĂZUT (1922–1991)\nNu mai poți face revoluții.';
+                rb.disabled = true;
+                rb.style.opacity = 0.6;
+                rb.style.background = 'linear-gradient(135deg, #333, #555)';
+                rb.style.color = '#aaa';
+            } else if (revoltSceneActive) {
                 rb.innerText = '☭ REVOLUȚIA ESTE ÎN CURS...';
                 rb.disabled = true;
                 rb.style.opacity = 0.7;
@@ -1291,7 +1354,6 @@
             rb.style.whiteSpace = 'pre-line';
         }
 
-        // lista de melodii se redesenează doar când se schimbă ceva
         if (getMusicSig() !== musicListSig) renderMusicList();
         if (b('ck-btn-clickup')) {
             let cost = getUpgradeClickCost();
@@ -1358,7 +1420,6 @@
             }
         }
 
-        // plan cincinal
         if (b('ck-btn-plan')) {
             let now = performance.now();
             if (planCompleted && !planRewardClaimed) {
@@ -1399,7 +1460,6 @@
             }
         }
 
-        // statistici
         let statsContent = document.getElementById('ck-stats-content');
         if (statsContent) {
             statsContent.style.display = statsMenuOpen ? 'block' : 'none';
@@ -1417,7 +1477,7 @@
                     row('Scor maxim atins (într-o rundă)', stats.highestScore, '#ffdd00') +
                     row('Scor produs de generator', stats.generatorScore, '#16a085') +
                     head('☭ REVOLUȚII') +
-                    row('Revoluții', stats.revolutions, '#ff4444') +
+                    row('Revoluții', stats.revolutions + ' / ' + MAX_REVOLUTIONS, '#ff4444') +
                     row('Multiplicator curent', '×' + revolutionMultiplier, '#ff6666') +
                     row('Cea mai rapidă revoluție', fastest, '#ff9999') +
                     head('🛒 ACȚIUNI') +
@@ -1434,7 +1494,6 @@
             }
         }
 
-        // muzica
         let musicContent = document.getElementById('ck-music-content');
         if (musicContent) {
             musicContent.style.display = musicMenuOpen ? 'block' : 'none';
@@ -1442,11 +1501,28 @@
 
         const st = document.getElementById('ck-status');
         if (st) {
+            const charStatus = revolutionCount >= 70
+                ? '⚰️ URSS A CĂZUT — nu mai poți face revoluții'
+                : (clickerScore >= getRevolutionScore()
+                    ? '☭ REVOLUȚIE GATA!'
+                    : (clickerScore >= getStalinScore()
+                        ? '☭ Iosif Vissarionovici Stalin!'
+                        : (clickerScore >= getLeninScore()
+                            ? '☭ Vladimir Ilici Lenin!'
+                            : (clickerScore >= getBolshevikScore()
+                                ? '☭ Boykisser Bolșevic!'
+                                : (clickerScore >= getEpikPuyaScore()
+                                    ? '💪 Epik Puya!'
+                                    : (clickerScore >= getCommunistScore()
+                                        ? '☭ Puya Comunist!'
+                                        : (clickerScore >= getProletarScore()
+                                            ? '🔨 Puya Proletar!'
+                                            : '🌱 Puya')))))));
             st.innerHTML = `
                 Combustibil: <b style="color:#ffaa00">${fuel}</b> | Generator: <b style="color:#00ffcc">${generators}/1</b>${generators > 0 ? ` (+${getGeneratorGain()} / combustibil)` : ''}<br>
                 Click Value: <b style="color:#ffcc00">${getCharacterClickValue()}</b> (${getCharacterName()} ×${getCharacterMultiplier()})${vodkaActive ? ' VODKA×5' : ''}${bustBoostActive ? ' BUST×' + BUST_BOOST_MULT : ''}${revolutionMultiplier > 1 ? ' REV×' + revolutionMultiplier : ''}<br>
                 Puya care cade: <b style="color:#ffcc00">+${getFallingBonus()}</b> (upgrade ×${getFallingUpgradeMultiplier().toFixed(1)}, personaj ×${getFallingMultiplier().toFixed(1)})<br>
-                ${clickerScore >= getRevolutionScore() ? '☭ REVOLUȚIE GATA!' : (clickerScore >= getCapitalismScore() ? '⚠️ Capitalism observat...' : (clickerScore >= getLeninScore() ? '☭ Vladimir Ilici Lenin!' : (clickerScore >= getBolshevikScore() ? '☭ Boykisser Bolșevic!' : (clickerScore >= getFatPuyaScore() ? '💪 Fat Puya!' : '🌱 Puya'))))}
+                ${charStatus}
             `;
         }
     }
@@ -1556,6 +1632,12 @@
                 ctx.shadowColor = '#ff3333';
                 ctx.drawImage(charImg, CHARACTER.x, CHARACTER.y, CHARACTER.size, CHARACTER.size);
                 ctx.restore();
+            } else if (charType === 'stalin') {
+                ctx.save();
+                ctx.shadowBlur = 35;
+                ctx.shadowColor = '#ffcc00';
+                ctx.drawImage(charImg, CHARACTER.x, CHARACTER.y, CHARACTER.size, CHARACTER.size);
+                ctx.restore();
             } else {
                 ctx.drawImage(charImg, CHARACTER.x, CHARACTER.y, CHARACTER.size, CHARACTER.size);
             }
@@ -1563,7 +1645,7 @@
             ctx.fillStyle = '#e74c3c';
             ctx.fillRect(CHARACTER.x, CHARACTER.y, CHARACTER.size, CHARACTER.size);
         }
-        ctx.strokeStyle = charType === 'lenin' ? '#ff3333' : '#ffaa00';
+        ctx.strokeStyle = charType === 'stalin' ? '#ffcc00' : (charType === 'lenin' ? '#ff3333' : '#ffaa00');
         ctx.lineWidth = 3;
         ctx.strokeRect(CHARACTER.x, CHARACTER.y, CHARACTER.size, CHARACTER.size);
 
@@ -1631,7 +1713,6 @@
             ctx.fillText(`VODKA x${VODKA_MULTIPLIER}!`, 30, 50);
         }
 
-        // revoluție disponibilă: banner + buton pe canvas
         if (canRevolt()) {
             ctx.fillStyle = 'rgba(255,0,0,0.3)';
             ctx.fillRect(0, 0, canvas.width, 50);
@@ -1651,6 +1732,16 @@
             ctx.fillStyle = confirming ? '#7a0000' : '#ffdd00';
             ctx.font = 'bold 20px Segoe UI';
             ctx.fillText(confirming ? '⚠ SIGUR? APASĂ ÎNCĂ O DATĂ' : '☭ FĂ REVOLUȚIA ☭', rb.x + rb.w / 2, rb.y + 35);
+            ctx.textAlign = 'left';
+        }
+
+        if (revolutionCount >= 70) {
+            ctx.fillStyle = 'rgba(50, 50, 50, 0.7)';
+            ctx.fillRect(0, 0, canvas.width, 50);
+            ctx.fillStyle = '#aaa';
+            ctx.font = 'bold 22px Segoe UI';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚰️ URSS (1922–1991) — Sfârșitul unei ere', canvas.width/2, 33);
             ctx.textAlign = 'left';
         }
     }
@@ -1732,6 +1823,7 @@
         setTimeout(() => {
             if (clickerScore >= getBolshevikScore() && !boykisserBolshevikUnlocked) triggerBoykisserAchievement();
             if (clickerScore >= getLeninScore() && !leninUnlocked) triggerLeninAchievement();
+            if (clickerScore >= getStalinScore() && !stalinUnlocked) triggerStalinAchievement();
             checkRevolution();
         }, 500);
 

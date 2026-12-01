@@ -5,7 +5,7 @@
     <meta name="google-site-verification" content="_ob0-oeemaraqDbeUweh1NQw1XIawSZ0dS44O__onn4" />
     <meta name="description" content="Catalin e negru - OUR HETES Version - joc indie cu moduri multiple: clasic, aura, tetris, shooter, gulag, hide and seek."/>
     <meta name="robots" content="index, follow"/>
-    <title>Catalin e negru - OUR HETES V7</title>
+    <title>Catalin e negru - OUR HETES V7.2</title>
     <style>
         * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
         body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: white; }
@@ -205,11 +205,15 @@
 
             <div class="title-area">
                 <h1 class="main-title">Catalin e negru</h1>
-                <h2 class="subtitle">OUR HETES VERSION V7</h2>
+                <h2 class="subtitle">OUR HETES VERSION V7.2</h2>
             </div>
             
             <div class="update-log">
                 <h3>Update Log</h3>
+                <strong>V7.2: Update Modul Clicker</strong><br>
+                niste personaje adaugate<br>
+                nou cutscene si achivement<br>
+                s-au facut niste modificari in legatura cu revolutiile, pentru a balansa acest mod de joc<br><br>
                 <strong>V7: Modul Clicker</strong><br>
                 <strong>Hetes a cerut extrem de mult acest mod</strong><br>
                 apesi pe personajul tau pentru scor<br>
@@ -349,6 +353,8 @@
 <div class="credits-section-title">Videoclipuri cutscene</div>
 <div><a href="https://www.youtube.com/watch?v=h8TeA1UvlYM&pp=ygUNbGVuaW4gZm9vdGFnZQ%3D%3D">Filmare color Lenin</a></div
 <div><a href="https://www.youtube.com/watch?v=S11eaDesKLA&list=RDS11eaDesKLA&start_radio=1">Filmare cu asaltul asupra Palatului de Iarnă</a></div>
+<div><a href="https://www.youtube.com/watch?v=mIQ8WZy0W30">Ceremonia funerară a lui Lenin</a></div>
+<div><a href="https://www.youtube.com/watch?v=7Djpq5PpLDI">Filmare color Stalin</a></div>
             </div>
 
 
@@ -607,9 +613,9 @@
             tetrisBerlinScore: 0,
             // ✅ Câmp nou pentru Modul Clicker
             clickerScore: 0,
-            clicker: { clickValue: 1, upgradeClickLevel: 0, fuel: 0, generators: 0, leninBustOwned: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false, revolutionMultiplier: 1, revolutionCount: 0 },
+            clicker: { clickValue: 1, upgradeClickLevel: 0, fuel: 0, generators: 0, leninBustOwned: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, stalinUnlocked: false, revolutionUnlocked: false, revolutionMultiplier: 1, revolutionCount: 0 },
             hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
-            achievements: { astroHetesUnlocked: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false },
+            achievements: { astroHetesUnlocked: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, stalinUnlocked: false, revolutionUnlocked: false },
             spaceShooter: {
                 maxScore: 0,
                 totalBoykissersDefeated: 0,
@@ -1049,9 +1055,9 @@
             tetrisOriginalScore: 0,
             tetrisBerlinScore: 0,
             clickerScore: 0,
-            clicker: { clickValue: 1, upgradeClickLevel: 0, fuel: 0, generators: 0, leninBustOwned: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false, revolutionMultiplier: 1, revolutionCount: 0 },
+            clicker: { clickValue: 1, upgradeClickLevel: 0, fuel: 0, generators: 0, leninBustOwned: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, stalinUnlocked: false, revolutionUnlocked: false, revolutionMultiplier: 1, revolutionCount: 0 },
             hideAndSeek: { hiderWins: 0, bossKills: 0, seekerVictims: 0 },
-            achievements: { astroHetesUnlocked: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, revolutionUnlocked: false },
+            achievements: { astroHetesUnlocked: false, boykisserBolshevikUnlocked: false, leninUnlocked: false, leninBustUnlocked: false, stalinUnlocked: false, revolutionUnlocked: false },
             spaceShooter: {
                 maxScore: 0,
                 totalBoykissersDefeated: 0,
@@ -1114,7 +1120,7 @@
         }
 
         // flag-urile de achievement sunt oglindite între stats.achievements și stats.clicker
-        ['boykisserBolshevikUnlocked', 'leninUnlocked', 'leninBustUnlocked', 'revolutionUnlocked'].forEach(k => {
+        ['boykisserBolshevikUnlocked', 'leninUnlocked', 'leninBustUnlocked', 'stalinUnlocked', 'revolutionUnlocked'].forEach(k => {
             const v = !!(c[k] || a[k]);
             c[k] = v;
             a[k] = v;
@@ -1450,6 +1456,17 @@
             );
         }
 
+        // Sigma Mogger Stalin (250000 scor la Modul Clicker)
+        if (ckAch.stalinUnlocked) {
+            html += unlockedCard(
+                'stalin-achivement-clicker.jpg',
+                'Sigma Mogger Stalin',
+                ['Modul Clicker Pro Skill', 'Horoso dyadya acuma la munca pentru Stalin si Patrie!']
+            );
+        } else {
+            html += lockedCard('Sigma Mogger Stalin', 'Modul Clicker Pro Skill');
+        }
+
         // Revoluția Bolșevică (prima revoluție la Modul Clicker)
         if (ckAch.revolutionUnlocked) {
             html += unlockedCard(
@@ -1484,6 +1501,7 @@
         if (s.boykisserBolshevikUnlocked) m.boykisserBolshevikUnlocked = true;
         if (s.leninUnlocked) m.leninUnlocked = true;
         if (s.leninBustUnlocked) m.leninBustUnlocked = true;
+        if (s.stalinUnlocked) m.stalinUnlocked = true;
         if (s.revolutionUnlocked) m.revolutionUnlocked = true;
     };
 
