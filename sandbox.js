@@ -167,6 +167,7 @@
     let ammoBoxes = [];
     let factories = [];
     let baricades = [];
+    let marks = [];   // simboluri teritoriale
     let doors = [];   // uși: { gx, gy, open: false, openTimer: 0 }
 
     function createGrid() {
@@ -521,7 +522,7 @@
     function tryStepUp(npc, dir) {
         const maxUp = npc.stepUpMax;
         const checkX = npc.gx + dir;
-        if (!isSolidCell(checkX, npc.gy - 1) && !isSolidCell(checkX, npc.gy - 2)) return 0;
+        if (!isSolidCell(checkX, npc.gy) && !isSolidCell(checkX, npc.gy - 1)) return 0;
         for (let up = 1; up <= maxUp; up++) {
             const testY = npc.gy - up;
             if (testY < 1) return null;
@@ -549,11 +550,17 @@
 
     // ========== TARGET LOGIC ==========
     // Boykisser + Proletar = aliați (nu se atacă între ei)
+    function allies(a, b) {
+        const hg = t => t === 'hetes' || t === 'hg';
+        return hg(a.type) && hg(b.type);
+    }
+
     function findTarget(npc) {
         const enemiesOf = {
-            hetes: ['boykisser', 'proletar'],
-            boss: ['hetes', 'boykisser', 'proletar'],
-            boykisser: ['hetes', 'boss'],
+            hetes: ['boss', 'boykisser', 'proletar'],
+            boss: ['hetes', 'hg', 'boykisser', 'proletar'],
+            boykisser: ['hetes', 'hg', 'boss'],
+            hg: ['boss', 'boykisser', 'proletar', 'burghez'],
             proletar: []  // Proletarul nu are inamici (nu atacă)
         };
         const preferTypes = enemiesOf[npc.type] || [];
@@ -566,6 +573,14 @@
             if (d < bestDist && canSee(npc, other)) { bestDist = d; best = other; }
         }
         if (best) { npc.memory = { gx: best.gx, gy: best.gy, height: 16, ttl: 300 }; return { target: best, dist: bestDist }; }
+        // ascuns după o baricadă: înaintează până trece de ea
+        for (const o of npcs) {
+            if (o.dead || !preferTypes.includes(o.type) || Math.abs(o.gx - npc.gx) > 90 || Math.abs(o.gy - npc.gy) > 8) continue;
+            if (baricades.some(b => (b.gx - npc.gx) * (b.gx - o.gx) < 0 && Math.abs(b.gy - npc.gy) < 8)) {
+                npc.memory = { gx: o.gx, gy: o.gy, height: 16, ttl: 300 };
+                return { target: npc.memory, dist: Infinity };
+            }
+        }
         // nu îl vede: merge unde l-a văzut ultima dată
         if (npc.memory && --npc.memory.ttl > 0 && Math.abs(npc.memory.gx - npc.gx) > 4) return { target: npc.memory, dist: Infinity };
         npc.memory = null;
@@ -590,6 +605,11 @@
             if (d < best && Math.abs(c.gy - npc.gy) < 8 && !(c.user && c.user !== npc && !c.user.dead)) { best = d; b = c; }
         }
         if (!b) return false;
+        if (b.user === npc) {
+            const front = b.dir === 'right' ? 1 : -1;
+            const d = (enemy.gx - b.gx) * front;
+            if (d <= 0 && d > -40) return false;
+        }
         b.user = npc;
         const dir = s > 0 ? 'right' : 'left';
         if (b.dir !== dir || (b.gx - npc.gx) * s < 2 || Math.abs(b.gx - npc.gx) > 6) {
@@ -604,8 +624,8 @@
 
     // intrare în fabrică: inamicii verifică, soldații apără
     function handleFactory(npc, target, canWalk) {
-        const enemy = npc.type === 'hetes' || npc.type === 'boss';
-        const foes = f => npcs.some(o => !o.dead && o.inFactory === f && (enemy ? o.type === 'proletar' || o.type === 'boykisser' : o.type === 'hetes' || o.type === 'boss'));
+        const enemy = npc.type === 'hetes' || npc.type === 'boss' || npc.type === 'hg';
+        const foes = f => npcs.some(o => !o.dead && o.inFactory === f && (enemy ? o.type === 'proletar' || o.type === 'boykisser' : o.type === 'hg' || o.type === 'hetes' || o.type === 'boss'));
         if (npc.inFactory) {
             const f = npc.inFactory;
             if (foes(f)) { npc.stay = 180; return false; }
@@ -680,17 +700,19 @@
 
             if (handleFactory(npc, target, canWalk)) continue;
 
-            if (npc.type === 'boykisser' && target && !npc.inFactory && npc.ammo > 0 && useBarricade(npc, target, canWalk)) {
+            if ((npc.type === 'boykisser' || npc.type === 'hg') && !npc.guard && target && targetDist < Infinity && !npc.inFactory && npc.ammo > 0 && useBarricade(npc, target, canWalk)) {
                 updateBoykisser(npc, target, targetDist);
                 continue;
             }
 
             if (target && canWalk) {
-                if (npc.type === 'boykisser' && npc.ammo > 0 && targetDist < Infinity) {
+                if ((npc.type === 'boykisser' || npc.type === 'hg') && npc.ammo > 0 && targetDist < Infinity) {
                     const dx = target.gx - npc.gx;
                     const absDx = Math.abs(dx);
                     npc.facing = dx > 0 ? 1 : -1;
-                    if (absDx < 25) {
+                    if (npc.guard && !npc.guard.dead) {
+                        // garda se mișcă în updateNpcs (jos), aici doar țintește
+                    } else if (absDx < 25) {
                         npc.moveDir = dx > 0 ? -1 : 1;
                         npc.isRunning = true;
                         moveNpcHorizontal(npc, npc.moveDir);
@@ -701,7 +723,7 @@
                     } else {
                         npc.moveDir = 0;
                     }
-                } else {
+                } else if (!npc.cover) {
                     const dx = target.gx - npc.gx;
                     if (Math.abs(dx) > 3) {
                         npc.facing = dx > 0 ? 1 : -1;
@@ -720,7 +742,7 @@
                     npc.wanderDir = Math.random() < 0.5 ? -1 : 1;
                     npc.wanderTimer = 60 + (Math.random() * 120 | 0);
                 }
-                npc.facing = npc.wanderDir;
+                if (npc.wanderDir) npc.facing = npc.wanderDir;
                 npc.moveDir = npc.wanderDir;
                 npc.isRunning = false;
                 moveNpcHorizontal(npc, npc.wanderDir);
@@ -729,7 +751,7 @@
                 if (Math.abs(dx) > 1) npc.facing = dx > 0 ? 1 : -1;
             }
 
-            if (npc.type === 'boykisser') updateBoykisser(npc, target, targetDist);
+            if (npc.type === 'boykisser' || npc.type === 'hg') updateBoykisser(npc, target, targetDist);
             if (npc.type === 'hetes') updateHetes(npc, target, targetDist);
             if (npc.type === 'boss') updateBoss(npc, target, targetDist);
         }
@@ -763,7 +785,7 @@
 
         // inamic în fabrică: atacă imediat cu ciocanul
         if (npc.inFactory) {
-            const foe = npcs.find(o => !o.dead && o.inFactory === npc.inFactory && (o.type === 'hetes' || o.type === 'boss'));
+            const foe = npcs.find(o => !o.dead && o.inFactory === npc.inFactory && (o.type === 'hetes' || o.type === 'hg' || o.type === 'boss'));
             if (foe) {
                 npc.working = true;
                 walkTo(npc, foe.gx, canWalk);
@@ -775,7 +797,7 @@
                 return;
             }
         } else {
-            const foe = npcs.find(o => !o.dead && (o.type === 'hetes' || o.type === 'boss') && Math.abs(o.gx - npc.gx) < 60 && canSee(npc, o));
+            const foe = npcs.find(o => !o.dead && (o.type === 'hetes' || o.type === 'hg' || o.type === 'boss') && Math.abs(o.gx - npc.gx) < 60 && canSee(npc, o));
             if (foe && useBarricade(npc, foe, canWalk)) { npc.working = false; return; }
         }
 
@@ -933,8 +955,6 @@
     // ========== MIȘCARE ORIZONTALĂ ==========
     function moveNpcHorizontal(npc, dir) {
         let speed = npc.isRunning ? npc.runSpeed : npc.speed;
-        if ((npc.type === 'hetes' || npc.type === 'boss') &&
-            baricades.some(b => Math.abs(b.gx - npc.gx) <= 8 && Math.abs(b.gy - npc.gy) <= 8)) speed *= 0.25;
         const stepX = dir * speed;
         const newX = npc.gx + stepX;
 
@@ -947,19 +967,18 @@
 
             if (!isFloor(newX, npc.gy + 1)) {
                 let drop = 0;
-                for (let d = 1; d <= 4; d++) {
+                for (let d = 1; d <= npc.stepUpMax; d++) {
                     if (isFloor(newX, npc.gy + 1 + d)) { drop = d; break; }
                 }
                 if (drop > 0) npc.gy += drop;
             }
             npc.stuckTimer = 0;
         } else {
-            if (npc.stepCooldown <= 0 && !npc.inWater) {
+            if (!npc.inWater) {
                 const up = tryStepUp(npc, dir);
                 if (up !== null && up > 0) {
-                    npc.gx += dir * 0.5;
+                    npc.gx = newX;
                     npc.gy -= up;
-                    npc.stepCooldown = 6;
                     npc.vyVel = 0;
                     npc.stuckTimer = 0;
                     npc.moving = true;
@@ -989,7 +1008,7 @@
     function updateBoykisser(npc, target, targetDist) {
         npc.meowTimer--;
         if (npc.meowTimer <= 0 && !target) {
-            playSound(sndMeow2);
+            if (npc.type === 'boykisser') playSound(sndMeow2);
             npc.meowTimer = 400 + (Math.random() * 600 | 0);
         } else if (npc.meowTimer <= 0) {
             npc.meowTimer = 600 + (Math.random() * 600 | 0);
@@ -999,7 +1018,7 @@
         else { npc.aiming = false; return; }
 
         // AMMO
-        if (npc.ammo <= 0 && npc.burstRemaining <= 0) {
+        if (npc.ammo <= 0 && npc.burstRemaining <= 0 && !npc.cover) {
             let nearestBox = null;
             let nearestDist = Infinity;
             for (const box of ammoBoxes) {
@@ -1009,7 +1028,7 @@
             }
             if (nearestBox && nearestDist < 8 && npc.ammoBoxCooldown <= 0) {
                 npc.ammo = npc.maxAmmo;
-                npc.burstRemaining = npc.maxAmmo;
+                npc.burstRemaining = npc.clip || npc.maxAmmo;
                 nearestBox.remaining--;
                 npc.ammoBoxCooldown = 90;
                 if (nearestBox.remaining <= 0) nearestBox.dead = true;
@@ -1030,7 +1049,7 @@
         if (npc.burstRemaining <= 0) {
             if (npc.ammo > 0) {
                 npc.reloadTimer = 180;
-                npc.burstRemaining = Math.min(30, npc.ammo);
+                npc.burstRemaining = Math.min(npc.clip || 30, npc.ammo);
             }
             return;
         }
@@ -1089,7 +1108,7 @@
                 npc.laserTargetX = target.gx;
                 npc.laserTargetY = eyeY(target);
                 npc.attackTimer = 40;
-                if (target.type === 'boykisser' || target.type === 'proletar') {
+                if (['boykisser', 'proletar', 'burghez'].includes(target.type)) {
                     playSound(sndGydusBark);
                 } else {
                     playSound(sndLaserEyes);
@@ -1128,7 +1147,7 @@
             const swingY = npc.gy - 0.5;
             for (const other of npcs) {
                 if (other === npc || other.dead) continue;
-                if (other.type === npc.type) continue;
+                if (other.type === npc.type || allies(npc, other)) continue;
                 const d = Math.sqrt((other.gx - swingX) ** 2 + ((other.gy - 0.5) - swingY) ** 2);
                 if (d < 8 && canSee(npc, other)) {
                     if (npc.swordSwing === 10) {
@@ -1179,7 +1198,7 @@
             for (const other of npcs) {
                 if (other === null || other.dead) continue;
                 if (other === owner) continue;
-                if (other.type === owner.type || !samePlace(owner, other)) continue;
+                if (other.type === owner.type || allies(owner, other) || (owner.type === 'boykisser' && other.type === 'proletar') || !samePlace(owner, other)) continue;
                 const d = bodyDist(other, x, y);
                 if (d < 2) {
                     if (other.hp > 0 && Math.random() < 0.15) {
@@ -1215,7 +1234,7 @@
             for (const npc of npcs) {
                 if (npc.dead) continue;
                 if (p.owner === npc) continue;
-                if (p.owner && (npc.type === p.owner.type || !samePlace(p.owner, npc))) continue;
+                if (p.owner && (npc.type === p.owner.type || allies(p.owner, npc) || p.owner.employer === npc || (p.owner.type === 'boykisser' && npc.type === 'proletar') || !samePlace(p.owner, npc))) continue;
                 const d = bodyDist(npc, p.x, p.y);
                 if (d < 3) {
                     if (p.damage) {
@@ -1248,9 +1267,21 @@
         laserBeams = laserBeams.filter(b => b.age < b.maxAge);
         for (const box of ammoBoxes) box.bobPhase += 0.1;
 
-        for (const list of [factories, doors, baricades, ammoBoxes]) {
+        // obiectele și simbolurile urcă doar după ce materialul s-a așezat; fără sprijin, coboară
+        const loose = [MATERIALS.PAMANT, MATERIALS.NISIP, MATERIALS.IARBA, MATERIALS.FLOARE, MATERIALS.CARTOF].map(m => m.id);
+        const falling = o => {
+            const ox = Math.floor(o.gx), oy = Math.floor(o.gy);
+            for (let y = Math.max(0, oy - 60); y <= oy && y < GRID_HEIGHT - 1; y++)
+                for (let x = Math.max(0, ox - 2); x <= ox + 2 && x < GRID_WIDTH; x++)
+                    if (loose.includes(grid[y][x].id) && [x - 1, x, x + 1].some(n => grid[y + 1][n] && grid[y + 1][n].id === 0)) return true;
+            return false;
+        };
+        const touches = (o, y) => [-2, 0, 2].some(k => isSolidCell(o.gx + k, y));
+        for (const list of [factories, doors, baricades, ammoBoxes, marks]) {
             for (const o of list) {
-                while (o.gy > 2 && [-2, 0, 2].some(k => isSolidCell(o.gx + k, o.gy))) o.gy--;
+                if (isMouseDown || falling(o)) continue;
+                while (o.gy > 2 && touches(o, o.gy)) o.gy--;
+                while (o.gy < GRID_HEIGHT - 1 && !touches(o, o.gy + 1)) o.gy++;
             }
         }
 
@@ -1856,19 +1887,7 @@
                 ctx.arc(px, bottomY - size / 2, 10, 0, Math.PI * 2);
                 ctx.fill();
             }
-            const ammoRatio = npc.ammo / npc.maxAmmo;
-            const barW = 50;
-            const barX = px - barW / 2;
-            const barY = drawY - 14 + bob;
-            ctx.fillStyle = '#000';
-            ctx.fillRect(barX, barY, barW, 3);
-            ctx.fillStyle = npc.ammo > 0 ? '#f39c12' : '#666';
-            ctx.fillRect(barX, barY, barW * ammoRatio, 3);
-            if (npc.reloadTimer > 0) {
-                const reloadRatio = 1 - (npc.reloadTimer / 180);
-                ctx.fillStyle = '#ff0000';
-                ctx.fillRect(barX, barY - 4, barW * reloadRatio, 2);
-            }
+            drawAmmoBar(npc, px, drawY - 14 + bob);
             drawHpBar(npc, px, drawY - 8 + bob, 60);
         } else if (npc.type === 'proletar') {
             const useWork = npc.working;
@@ -1892,6 +1911,18 @@
         }
     }
 
+    function drawAmmoBar(npc, px, barY) {
+        const barW = 50, barX = px - barW / 2;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(barX, barY, barW, 3);
+        ctx.fillStyle = npc.ammo > 0 ? '#f39c12' : '#666';
+        ctx.fillRect(barX, barY, barW * Math.max(0, npc.ammo / npc.maxAmmo), 3);
+        if (npc.reloadTimer > 0) {
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(barX, barY - 4, barW * (1 - npc.reloadTimer / 180), 2);
+        }
+    }
+
     function drawHpBar(npc, px, py, width) {
         const hpRatio = Math.max(0, npc.hp / npc.maxHp);
         const barH = 4;
@@ -1907,7 +1938,7 @@
     // Ștergător: 3 apăsări pe același NPC / obiect îl șterg
     function eraseClick(x, y) {
         const hit = (list, hw, h) => [...list].reverse().find(o => Math.abs(o.gx - x) <= hw && y <= o.gy + 1 && y > o.gy - (h || o.height));
-        const t = hit(npcs, 5) || hit(ammoBoxes, 3, 6) || hit(baricades, 8, 12) || hit(doors, 8, 24) || hit(factories, 12, 24);
+        const t = hit(npcs, 5) || hit(ammoBoxes, 3, 6) || hit(baricades, 8, 12) || hit(doors, 8, 24) || hit(factories, 12, 24) || hit(marks, 4, 8);
         if (!t) return;
         const now = Date.now();
         t.hits = now - (t.hitAt || 0) < 2000 ? t.hits + 1 : 1;
@@ -1919,6 +1950,7 @@
         baricades = baricades.filter(o => o !== t);
         doors = doors.filter(o => o !== t);
         factories = factories.filter(o => o !== t);
+        marks = marks.filter(o => o !== t);
         showToast('Șters!', '#c0392b');
     }
 
@@ -1976,8 +2008,9 @@
             baricades: baricades.map(b => ({ gx: b.gx, gy: b.gy, dir: b.dir })),
             factories: factories.map(f => ({
                 gx: f.gx, gy: f.gy, stage: f.stage, stageTimer: f.stageTimer,
-                builtByPlayer: f.builtByPlayer
+                builtByPlayer: f.builtByPlayer, ide: f.ide
             })),
+            markers: marks.map(m => ({ gx: m.gx, gy: m.gy, ide: m.ide })),
             doors: doors.map(d => ({ gx: d.gx, gy: d.gy, open: d.open }))
         };
         try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(saveData)); }
@@ -2001,8 +2034,9 @@
             baricades: baricades.map(b => ({ gx: b.gx, gy: b.gy, dir: b.dir })),
             factories: factories.map(f => ({
                 gx: f.gx, gy: f.gy, stage: f.stage, stageTimer: f.stageTimer,
-                builtByPlayer: f.builtByPlayer
+                builtByPlayer: f.builtByPlayer, ide: f.ide
             })),
+            markers: marks.map(m => ({ gx: m.gx, gy: m.gy, ide: m.ide })),
             doors: doors.map(d => ({ gx: d.gx, gy: d.gy, open: d.open }))
         };
         try { localStorage.setItem(`sandbox_soviet_v2_${slot}`, JSON.stringify(saveData)); }
@@ -2058,7 +2092,7 @@
         }));
         for (const k of ['npcs', 'ammoBoxes', 'baricades', 'factories', 'doors'])
             for (const o of parsed[k] || []) o.gy = Math.max(1, o.gy + off);
-        npcs = []; ammoBoxes = []; baricades = []; factories = []; doors = [];
+        npcs = []; ammoBoxes = []; baricades = []; factories = []; doors = []; marks = [];
         if (parsed.npcs) {
             for (const n of parsed.npcs) {
                 spawnNpc(n.type, n.gx, n.gy);
@@ -2106,7 +2140,8 @@
             npcs: npcs.map(n => ({ type: n.type, gx: n.gx, gy: n.gy, hp: n.hp, maxHp: n.maxHp, facing: n.facing, ammo: n.ammo })),
             ammoBoxes: ammoBoxes.map(b => ({ gx: b.gx, gy: b.gy, remaining: b.remaining })),
             baricades: baricades.map(b => ({ gx: b.gx, gy: b.gy, dir: b.dir })),
-            factories: factories.map(f => ({ gx: f.gx, gy: f.gy, stage: f.stage, stageTimer: f.stageTimer, builtByPlayer: f.builtByPlayer })),
+            factories: factories.map(f => ({ gx: f.gx, gy: f.gy, stage: f.stage, stageTimer: f.stageTimer, builtByPlayer: f.builtByPlayer, ide: f.ide })),
+            markers: marks.map(m => ({ gx: m.gx, gy: m.gy, ide: m.ide })),
             doors: doors.map(d => ({ gx: d.gx, gy: d.gy, open: d.open }))
         });
         const blob = new Blob([saveData], { type: 'application/json' });
@@ -2178,7 +2213,7 @@
         ui.appendChild(title);
 
         let categoryContainer = document.createElement('div');
-        categoryContainer.style.cssText = 'display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; padding-right: 4px;';
+        categoryContainer.style.cssText = 'display: flex; flex-direction: column; gap: 8px; max-height: 200px; flex-shrink: 0; overflow-y: auto; padding-right: 4px;';
 
         Object.values(CATEGORIES).forEach(catName => {
             let catHeader = document.createElement('div');
@@ -2258,7 +2293,7 @@
         };
         document.getElementById('sb-clear').onclick = () => {
             grid = createGrid(); npcs = []; projectiles = []; explosions = []; particles = [];
-            laserBeams = []; ammoBoxes = []; baricades = []; factories = []; doors = [];
+            laserBeams = []; ammoBoxes = []; baricades = []; factories = []; doors = []; marks = [];
         };
         document.getElementById('sb-clear-npcs').onclick = () => {
             npcs = []; projectiles = []; ammoBoxes = [];
@@ -2331,7 +2366,7 @@
 
         grid = createGrid();
         npcs = []; projectiles = []; explosions = []; particles = [];
-        laserBeams = []; ammoBoxes = []; baricades = []; factories = []; doors = [];
+        laserBeams = []; ammoBoxes = []; baricades = []; factories = []; doors = []; marks = [];
         cameraX = 0; cameraY = 0;
 
         // Autosave la început
@@ -2417,5 +2452,258 @@
             requestAnimationFrame(loop);
         }
         requestAnimationFrame(loop);
+    };
+    // ========== BURGHEZ + IDEOLOGII + TERITORII ==========
+    const img = src => { const i = new Image(); i.src = src; return i; };
+    const bImg = ['left', 'right', 'afaceri-left', 'afaceri-right'].map(s => img(`boykisser-burghez-${s}.png`));
+    const IDE = {
+        neutru: ['nerevendicat', 'Teritoriu neutru', '', ['Acest teritoriu nu a fost revendicat de către cineva încă.', 'Chiar și fără ideologie, comuniștii ar găsi o metodă să te acuze de fascism.']],
+        capital: ['anarhist-capital', 'Anarho-capitalism', 'Corporatocrație', ['Abolirea statului, menținerea proprietății private.', 'Burghezia controlează.', 'De la fabrici până la drumuri, totul este privatizat.', 'Teritoriile sunt apărate de mercenari finanțați de burghezie.', 'Corporațiile pot deține o parte mare din teritorii și pot opri orice altă concurență capitalistă.']],
+        ancom: ['anarhist-comun', 'Anarho-comunism', 'Militianism Proletar', ['Abolirea statului, proprietate publică.', 'Comunele libere sunt administrate de sovietele formate din proletariat.', 'Împărțirea resurselor în mod egal.', 'Comunele pot fi apărate de milițiile voluntare ale muncitorilor.']],
+        comun: ['comun', 'Comunism', 'Marxism-Leninism • Bolșevism • Industrialism Socialist • Internaționalism', ['Născut din lupta împotriva exploatării burgheze și a tiraniei, Comunismul urmărește preluarea mijloacelor de producție de către clasa muncitoare. Sub steagul roșu al proletariatului, fabricile, resursele și teritoriile aparțin celor care muncesc.', 'Bolșevismul, aripa revoluționară, respinge orice formă capitalistă și contrarevoluționară, cu o mobilizare rapidă pentru zdrobirea inamicilor proletariatului.', 'Industrializare, construirea fabricilor și a uzinelor spre folosul proletariatului. Producția continuă pentru a obține tehnologie avansată împotriva capitalismului și a forței fasciste.', 'Eliberarea tuturor teritoriilor de sub capitalism și unirea internațională a proletarilor. Continuarea revoluției.']],
+        hetes: ['hetesian-master', 'Hetesism', 'Accelerationism • Antiboykisserism • Autocrație Hetesiană • Stratocrație Paramilitară • Ultramilitarism', ['Sub steagul Hetesian, Accelerationismul nu este un simplu război, ci distrugerea vechii civilizații corupte de către Ciuma Roșie, Virusul Burghez și Furry.', 'Din ura față de amenințarea Boykisser, această doctrină respinge orice armistițiu sau compromis. Orice ar fi, atât timp cât este Boykisser, trebuie exterminat.', 'Un singur lider, Hetes Gydus, având voința și legea supremă. Întreg teritoriul este disciplinat și supus în totalitate viziunii comandantului.', 'Statul nu are nevoie de civili, doar de luptători. Sub conducerea organizației paramilitare Hetes Gruppe (HG) se află doar disciplina noastră. Întreaga economie are scopul de a continua războiul de exterminare.']],
+        verde: ['verdianist', 'Verdianism', 'Fascism • Suprematism Verdian • Sistemul Verdian • Ultranaționalism • Corporatism Autoritar', ['Totul în stat, nimic în afara statului, nimic împotriva statului. Individul este subordonat voinței regimului condus de Bossu Verde, iar ordinea, disciplina și forța militară sunt singurele valori recunoscute. Această doctrină se opune Ciumei Roșii asupritoare și capitalismului.', 'Doctrina purității și a superiorității absolute a Verdienilor. Celelalte facțiuni sunt forme inferioare menite să slujească, deci teritoriile trebuie cucerite.', 'Forma supremă de control totalitar. Teritoriul este supravegheat pentru a putea distruge orice influență a altor rase inferioare, menite să slujească Verdienii.', 'Un fanatism neîmpăcat și o ostilitate totală față de oricine nu aparține regimului. Ultranaționalismul mobilizează fiecare resursă și fiecare luptător într-o cruciadă agresivă pentru dominația hărții, respingând orice diplomație.', 'Statul funcționează ca o mega-corporație condusă cu mână de fier de Bossu Verde. Fabricile, resursele și muncitorii sunt organizați strict în bresle controlate de regim.']]
+    };
+    Object.values(IDE).forEach(d => { d.img = img(d[0] + '.png'); });
+    MATERIALS.NPC_BURGHEZ = { id: 32, name: 'Boykisser Burghez', color: '#d4af37', category: CATEGORIES.NPC, type: 'npc_spawn' };
+    MATERIALS.MARCATOR = { id: 33, name: 'Marcator Teritorio-Ideologic', color: '#8e44ad', category: CATEGORIES.TOOLS, type: 'tool_mark' };
+    BY_ID[32] = MATERIALS.NPC_BURGHEZ; BY_ID[33] = MATERIALS.MARCATOR;
+    let showNpcIde = true, showTerr = true;
+
+    const near = (a, b, r) => Math.abs(a.gx - b.gx) <= r && Math.abs(a.gy - b.gy) <= 30;
+    const crowd = p => npcs.filter(o => !o.dead && o.type === 'proletar' && near(o, p, 40)).length;
+    const ideOf = n => ({ burghez: 'capital', boykisser: 'comun', hetes: 'hetes', hg: 'hetes', boss: 'verde' })[n.type] || n.ide || (crowd(n) > 1 ? 'ancom' : 'neutru');
+    const places = () => factories.filter(f => !f.dead).concat(marks);
+    // este la teritoriu vreun NPC din facțiunea care îl deține?
+    const defended = (n, t) => {
+        const type = { comun: 'boykisser', hetes: 'hetes', verde: 'boss', capital: 'burghez' }[t.ide];
+        return npcs.some(o => !o.dead && o !== n && (o.type === type || (type === 'hetes' && o.type === 'hg')) && o.employer !== n && near(o, t, 60));
+    };
+    const wants = (n, t) => {
+        const i = t.ide || 'neutru';
+        if (n.type === 'proletar') return i === 'neutru' && (crowd(n) > 1 || t.stage >= 4);
+        if (n.type === 'burghez') return (t.stage === undefined || t.stage >= 4) && !(i !== 'capital' && defended(n, t)) && !(i === 'capital' && t.owner === n) && !(t.refused > Date.now());
+        if (n.type === 'boss' && n.employer && i === 'capital') return false;
+        return i !== ideOf(n);
+    };
+    function business(n) { n.deal = 180; }
+    function becomeBurghez(n) {
+        Object.assign(n, { type: 'burghez', name: 'Boykisser Burghez', working: false, inFactory: null, buildingFactory: null, job: null, payTimer: 15 * 60 * 60 });
+    }
+    function capture(n, t) {
+        if (n.type === 'proletar' && crowd(n) === 1) { if (!(t.stage >= 4)) return; becomeBurghez(n); }
+        if (n.type === 'burghez') {
+            const i = t.ide || 'neutru';
+            if (i !== 'capital' && defended(n, t)) return;
+            if (defended(n, t) && Math.random() < 0.5) { t.refused = Date.now() + 60000; return; }
+            t.owner = n; business(n);
+        }
+        t.ide = ideOf(n);
+    }
+
+    const _spawn = spawnNpc;
+    spawnNpc = function (type, gx, gy) {
+        if (type !== 'burghez') return _spawn(type, gx, gy);
+        _spawn('proletar', gx, gy);
+        becomeBurghez(npcs[npcs.length - 1]);
+    };
+    const hgImg = ['left', 'right', 'r-left', 'r-right'].map(x => img(`soldat-hg-${x}.png`));
+    const hgStema = img('hetesian.png');
+    MATERIALS.NPC_HG = { id: 34, name: 'Soldat HG', color: '#8b0000', category: CATEGORIES.NPC, type: 'npc_spawn' };
+    BY_ID[34] = MATERIALS.NPC_HG;
+    const _spawnHg = spawnNpc;
+    spawnNpc = function (type, gx, gy) {
+        if (type !== 'hg') return _spawnHg(type, gx, gy);
+        _spawnHg('boykisser', gx, gy);
+        Object.assign(npcs[npcs.length - 1], { type: 'hg', name: 'Soldat HG', hp: 220, maxHp: 220, runSpeed: 0.6, height: 22, clip: 50, burstRemaining: 50, ammo: 300, maxAmmo: 300 });
+    };
+    const _find = findTarget;
+    findTarget = function (npc) {
+        let r = _find(npc);
+        if (npc.type === 'boykisser' || (npc.type === 'hetes' && npc.unpaid)) {
+            for (const o of npcs) {
+                if (o.dead || o.type !== 'burghez') continue;
+                const d = Math.hypot(o.gx - npc.gx, o.gy - npc.gy);
+                if (d < (r.target ? r.dist : Infinity) && canSee(npc, o)) r = { target: o, dist: d };
+            }
+        }
+        return r;
+    };
+    const _factory = handleFactory;
+    handleFactory = (npc, target, canWalk) => npc.type !== 'burghez' && _factory(npc, target, canWalk);
+    let alarm = null; // proletar atacat: soldații știu unde, oricât de departe
+    const _move = moveNpcHorizontal;
+    moveNpcHorizontal = function (npc, dir) {
+        if (npc.type === 'hetes' && npc.cover && dir === npc.cover) {
+            const g = npc.bodyguard, gap = (g.gx - npc.gx) * dir;
+            if (gap < 10 && Math.abs(g.gx - npc.gx) < 40) return;
+        }
+        if (npc.rush) npc.isRunning = true;
+        _move(npc, dir);
+    };
+    const _update = updateNpcs;
+    updateNpcs = function () {
+        if (isPaused) return;
+        const goTo = (n, t) => { n.wanderDir = t.gx > n.gx ? 1 : -1; n.wanderTimer = 30; };
+        for (const p of npcs) {
+            if (p.type !== 'proletar') continue;
+            if (p.hp < p.lastHp) alarm = { gx: p.gx, gy: p.gy, ttl: 30 * 60 };
+            p.lastHp = p.hp;
+        }
+        if (alarm && --alarm.ttl <= 0) alarm = null;
+        for (const n of npcs) n.cover = 0;
+        for (const n of npcs) {
+            if (n.dead) continue;
+            n.rush = false;
+            const fighter = n.type === 'boykisser' || n.type === 'hetes' || n.type === 'hg';
+            // un soldat HG stă în spatele lui Hetes Gydus și trece în față la inamic
+            if (n.type === 'hg') {
+                if (n.guard && n.guard.dead) n.guard = null;
+                if (!n.guard) n.guard = npcs.find(h => !h.dead && h.type === 'hetes' && npcs.filter(o => !o.dead && o.guard === h && o.type === 'hg').length < 1);
+                if (n.guard) {
+                    const h = n.guard;
+                    // inamic aproape de Hetes: sprint între ei
+                    let foe = null, best = 90;
+                    for (const o of npcs) {
+                        if (o.dead || (o.type !== 'boss' && o.type !== 'boykisser')) continue;
+                        const dist = Math.hypot(o.gx - h.gx, o.gy - h.gy);
+                        if (dist < best && (canSee(h, o) || canSee(n, o))) { best = dist; foe = o; }
+                    }
+                    if (foe) {
+                        const side = foe.gx > h.gx ? 1 : -1;
+                        const x = h.gx + side * 12;
+                        n.cover = h.cover = side;
+                        h.bodyguard = n;
+                        n.isRunning = true;
+                        for (let i = 0; i < 3 && n.onGround && Math.abs(x - n.gx) > 1; i++) moveNpcHorizontal(n, x > n.gx ? 1 : -1);
+                        n.facing = side;
+                        n.wanderDir = 0; n.wanderTimer = 30;
+                        continue;
+                    }
+                    const spot = { gx: h.gx + (h.memory ? Math.sign(h.memory.gx - h.gx) || h.facing : -h.facing) * 14 };
+                    const d = Math.abs(spot.gx - n.gx);
+                    if (d > 2) {
+                        goTo(n, spot); n.rush = d > 20;
+                        // cu țintă, "wander" nu rulează, deci îl mutăm aici
+                        if (n.aiming && n.onGround) moveNpcHorizontal(n, n.wanderDir);
+                    }
+                    else { n.wanderDir = 0; n.wanderTimer = 30; n.facing = h.facing; }
+                    continue;
+                }
+            }
+            if (n.type === 'proletar') {
+                const c = places().filter(t => (t.ide === 'capital' || t.ide === 'comun') && near(n, t, 120)).sort((a, b) => Math.abs(a.gx - n.gx) - Math.abs(b.gx - n.gx))[0];
+                if (c) n.ide = c.ide;
+            }
+            const t = places().filter(t => (fighter ? Math.abs(t.gx - n.gx) <= 500 && Math.abs(t.gy - n.gy) <= 80 : near(n, t, 150)) && wants(n, t)).sort((a, b) => (n.type === 'burghez' ? (a.stage === undefined) - (b.stage === undefined) : 0) || Math.abs(a.gx - n.gx) - Math.abs(b.gx - n.gx))[0];
+            if (n.type === 'boykisser' && alarm && Math.abs(alarm.gx - n.gx) > 20) { goTo(n, alarm); n.rush = true; }
+            else if (t) { if (Math.abs(t.gx - n.gx) <= 4) capture(n, t); else { goTo(n, t); n.rush = fighter; } }
+            if (n.type !== 'burghez') continue;
+            if (n.deal > 0) n.deal--;
+            const owned = places().filter(f => f.ide === 'capital' && f.owner === n);
+            const workers = npcs.filter(o => !o.dead && o.type === 'proletar');
+            // pune proletarii la muncă
+            for (const p of workers) {
+                const f = owned.find(f => f.stage !== undefined && near(p, f, 120));
+                if (f && !p.inFactory && !p.job && !p.buildingFactory) p.buildingFactory = f;
+            }
+            if (--n.payTimer <= 0) {
+                n.payTimer = 15 * 60 * 60;
+                if (workers.length) { business(n); showToast('Burghezul și-a plătit proletarii', '#b8860b'); }
+            }
+            const boss = npcs.find(o => !o.dead && o.type === 'boss' && near(o, n, 100) && (!o.employer || o.employer.dead || o.employer === n));
+            if (boss) {
+                if (boss.employer !== n) { boss.employer = n; business(n); showToast('Bossu Verde a fost angajat ca gardă', '#2ecc71'); }
+                if (Math.abs(boss.gx - n.gx) > 25) goTo(boss, n);
+            }
+            for (const h of npcs) {
+                if (h.dead || h.type !== 'hetes' || !near(h, n, 60)) continue;
+                if (h.bribe > 0) { h.bribe--; continue; }
+                // la prima întâlnire plătește; apoi doar dacă mai are fabrică sau proletari
+                if (!h.paidOnce || owned.length || workers.length) {
+                    h.paidOnce = true; h.unpaid = false; h.bribe = 2 * 60 * 60;
+                    business(n); showToast('Burghezul îl plătește pe Hetes Gydus (2 min)', '#b8860b');
+                } else h.unpaid = true;
+            }
+        }
+        _update();
+    };
+    const _drawNpc = drawNpc;
+    drawNpc = function (n) {
+        const px = (n.gx - cameraX) * PIXEL_SIZE, py = (n.gy - cameraY) * PIXEL_SIZE;
+        if (n.type === 'hg') {
+            const s = 22 * PIXEL_SIZE, i = hgImg[(n.aiming && n.burstCooldown > 0 ? 2 : 0) + (n.facing === -1 ? 0 : 1)];
+            ctx.globalAlpha = n.inFactory ? 0.3 : 1;
+            if (i.complete && i.naturalWidth) ctx.drawImage(i, px - s / 2, py - s, s, s);
+            else { ctx.fillStyle = '#8b0000'; ctx.fillRect(px - 10, py - 40, 20, 40); }
+            drawHpBar(n, px, py - s - 8, 50);
+            drawAmmoBar(n, px, py - s - 14);
+            ctx.globalAlpha = 1;
+            if (showNpcIde && hgStema.complete && hgStema.naturalWidth) ctx.drawImage(hgStema, px - 11, py - (n.height + 8) * PIXEL_SIZE - 11, 22, 22);
+            return;
+        }
+        if (n.type !== 'burghez') _drawNpc(n);
+        else {
+            ctx.globalAlpha = 1;
+            const s = 16 * PIXEL_SIZE, i = bImg[(n.deal > 0 ? 2 : 0) + (n.facing === -1 ? 0 : 1)];
+            if (i.complete && i.naturalWidth) ctx.drawImage(i, px - s / 2, py - s, s, s);
+            else { ctx.fillStyle = '#d4af37'; ctx.fillRect(px - 10, py - 40, 20, 40); }
+            drawHpBar(n, px, py - s - 8, 50);
+        }
+        if (showNpcIde) drawIde(ideOf(n), px, py - (n.height + 8) * PIXEL_SIZE);
+    };
+    function drawIde(key, x, y) {
+        const i = IDE[key].img;
+        ctx.globalAlpha = 1;
+        if (i.complete && i.naturalWidth) { const z = key === 'hetes' ? 44 : 30; ctx.drawImage(i, x - z / 2, y - z / 2, z, z); }
+        else { ctx.fillStyle = '#fff'; ctx.font = 'bold 9px Arial'; ctx.textAlign = 'center'; ctx.fillText(IDE[key][1], x, y); }
+    }
+    const _draw = drawSandbox;
+    drawSandbox = function () {
+        _draw();
+        if (showTerr) for (const t of places()) drawIde(t.ide || 'neutru', (t.gx - cameraX) * PIXEL_SIZE, (t.gy - (t.stage === undefined ? 4 : 28) - cameraY) * PIXEL_SIZE);
+    };
+    const _brush = applyBrush;
+    applyBrush = function (gx, gy) {
+        const id = currentMaterial.id;
+        if (id !== 32 && id !== 33 && id !== 34) return _brush(gx, gy);
+        isMouseDown = false;
+        if (id === 34) return spawnNpc('hg', gx, gy);
+        if (id === 32) return spawnNpc('burghez', gx, gy);
+        while (gy > 0 && isSolidCell(gx, gy)) gy--;
+        while (gy < GRID_HEIGHT - 1 && !isSolidCell(gx, gy + 1)) gy++;
+        if (marks.some(m => Math.hypot(m.gx - gx, m.gy - gy) < 25)) return showToast('Prea aproape de alt simbol (minim 25)', '#c0392b');
+        marks.push({ gx, gy, ide: 'neutru' });
+    };
+    const _load = loadFromData;
+    loadFromData = function (parsed) {
+        _load(parsed);
+        const off = GRID_HEIGHT - parsed.data.length;
+        marks = (parsed.markers || []).map(m => ({ ...m, gy: m.gy + off }));
+        (parsed.factories || []).forEach(s => { const f = factories.find(f => f.gx === Math.floor(s.gx)); if (f) f.ide = s.ide; });
+    };
+    const _ui = createSandboxUI;
+    createSandboxUI = function () {
+        _ui();
+        const box = document.createElement('div');
+        box.style.cssText = 'margin-top:8px;padding:8px;border:2px solid #ea2027;border-radius:6px;background:#15151b;color:#fff;font:15px Arial;flex:1 0 340px;display:flex;flex-direction:column;gap:4px;min-height:0;';
+        box.innerHTML = '<b>Ideologii</b><label style="display:block"><input type="checkbox" id="ide-npc"> Afișare Ideologică</label><label style="display:block"><input type="checkbox" id="ide-terr"> Afișare Teritorio-Ideologică</label><div id="ide-list"></div><div id="ide-info" style="flex:1;min-height:0;overflow-y:auto"></div>';
+        const panel = document.getElementById('sandbox-ui');
+        panel.style.height = panel.style.maxHeight = 'calc(100vh - 20px)';
+        panel.appendChild(box);
+        const npcBox = box.querySelector('#ide-npc'), terrBox = box.querySelector('#ide-terr');
+        npcBox.checked = showNpcIde; terrBox.checked = showTerr;
+        npcBox.onchange = () => { showNpcIde = npcBox.checked; };
+        terrBox.onchange = () => { showTerr = terrBox.checked; };
+        const pic = (f, s) => `<img src="${f}.png" alt="" style="width:${s}px;height:${s}px;object-fit:contain">`;
+        for (const d of Object.values(IDE)) {
+            const b = document.createElement('button');
+            b.title = d[1]; b.style.padding = '1px';
+            b.innerHTML = pic(d[0], 26);
+            b.onclick = () => {
+                box.querySelector('#ide-info').innerHTML = `<h4>${d[1]}</h4>${pic(d[0], d[0] === 'hetesian-master' ? 150 : 110)}${d[0] === 'hetesian-master' ? `<figure style="margin:8px 0">${pic('hetesian', 95)}<figcaption>Stema Hetes Gruppe</figcaption></figure>` : ''}${d[2] ? `<p><b>Sub Ideologii:</b><br>${d[2]}</p>` : ''}` + d[3].map(x => `<p>${x}</p>`).join('');
+            };
+            box.querySelector('#ide-list').appendChild(b);
+        }
     };
 })();
